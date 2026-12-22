@@ -1,0 +1,2535 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loteca PRO — Análise, Prognóstico & Fechamentos 98%</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            loteca: {
+              blue: '#0f2b5b',
+              gold: '#f59e0b',
+              green: '#16a34a',
+              red: '#dc2626',
+            }
+          }
+        }
+      }
+    };
+
+    // ---------- ABA 5: PALPITES DO GRUPO (WHATSAPP) ----------
+    function normalizarPickGrupo(v) {
+      if (Array.isArray(v)) {
+        const clean = [...new Set(v.map(x => String(x).toUpperCase().replace('E', 'X')).filter(x => ['1', 'X', '2'].includes(x)))];
+        return clean.sort((a, b) => ['1', 'X', '2'].indexOf(a) - ['1', 'X', '2'].indexOf(b));
+      }
+      if (typeof v === 'string' && v.trim()) {
+        const clean = [...new Set(v.toUpperCase().replace(/E/g, 'X').match(/[1X2]/g) || [])];
+        return clean.sort((a, b) => ['1', 'X', '2'].indexOf(a) - ['1', 'X', '2'].indexOf(b));
+      }
+      return [];
+    }
+
+    function calcularResumoPalpiteGrupo(lista) {
+      let secos = 0, duplos = 0, triplos = 0, combinacoes = 1;
+      let preenchidos = 0;
+      lista.forEach(item => {
+        const arr = normalizarPickGrupo(item);
+        if (arr.length === 0) return;
+        preenchidos++;
+        if (arr.length === 1) secos++;
+        else if (arr.length === 2) duplos++;
+        else triplos++;
+        combinacoes *= arr.length;
+      });
+      const unit = parseFloat(document.getElementById('valorApostaUnitaria')?.value) || 2.0;
+      const totalComb = preenchidos > 0 ? combinacoes : 0;
+      return { secos, duplos, triplos, preenchidos, combinacoes: totalComb, unit, valor: totalComb * unit };
+    }
+
+    function formatarValorBRL(v) {
+      return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function renderGrupo() {
+      const formBody = document.getElementById('gpFormBody');
+      if (!formBody) return;
+
+      formBody.innerHTML = games.map((g, i) => {
+        const curArr = normalizarPickGrupo(gpFormPicks[i]);
+        const qtd = curArr.length;
+        const tipoHtml = qtd === 0
+          ? '<span class="text-slate-400 text-[10px]">—</span>'
+          : qtd === 1
+            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">Seco</span>'
+            : qtd === 2
+              ? '<span class="px-1.5 py-0.5 rounded bg-blue-600/15 text-blue-700 dark:text-blue-300 text-[10px] font-bold">Duplo</span>'
+              : '<span class="px-1.5 py-0.5 rounded bg-purple-600/15 text-purple-700 dark:text-purple-300 text-[10px] font-bold">Triplo</span>';
+
+        const bCls = (c) => curArr.includes(c)
+          ? 'bg-emerald-600 text-white border-emerald-700 font-black shadow'
+          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-slate-700 font-bold';
+        return `
+          <tr>
+            <td class="py-1.5 px-2 text-center font-black">${g.jg}</td>
+            <td class="py-1.5 px-2 text-right font-semibold truncate max-w-[100px]">${g.mandante}</td>
+            <td class="py-1 px-0.5 text-center"><button type="button" onclick="setGpPick(${i}, '1')" class="w-8 h-6 rounded border text-[11px] transition ${bCls('1')}">1</button></td>
+            <td class="py-1 px-0.5 text-center"><button type="button" onclick="setGpPick(${i}, 'X')" class="w-8 h-6 rounded border text-[11px] transition ${bCls('X')}">X</button></td>
+            <td class="py-1 px-0.5 text-center"><button type="button" onclick="setGpPick(${i}, '2')" class="w-8 h-6 rounded border text-[11px] transition ${bCls('2')}">2</button></td>
+            <td class="py-1.5 px-2 text-left font-semibold truncate max-w-[100px]">${g.visitante}</td>
+            <td class="py-1.5 px-1 text-center w-14">${tipoHtml}</td>
+          </tr>`;
+      }).join('');
+
+      const resumo = calcularResumoPalpiteGrupo(gpFormPicks);
+      const rBox = document.getElementById('gpFormResumo');
+      if (rBox) {
+        rBox.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap gap-1.5 font-bold">
+              <span class="px-2 py-0.5 rounded bg-emerald-600/15 text-emerald-700 dark:text-emerald-300">${resumo.secos} Seco(s)</span>
+              <span class="px-2 py-0.5 rounded bg-blue-600/15 text-blue-700 dark:text-blue-300">${resumo.duplos} Duplo(s)</span>
+              <span class="px-2 py-0.5 rounded bg-purple-600/15 text-purple-700 dark:text-purple-300">${resumo.triplos} Triplo(s)</span>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">${resumo.combinacoes.toLocaleString('pt-BR')} aposta(s) simples (unit. ${formatarValorBRL(resumo.unit)})</div>
+              <div class="text-sm font-black text-emerald-600 dark:text-emerald-400">Valor deste jogo: ${formatarValorBRL(resumo.valor)}</div>
+            </div>
+          </div>`;
+      }
+
+      document.getElementById('grupoTotalBadge').textContent = `${palpitesGrupo.length} palpite(s)`;
+
+      const enqBody = document.getElementById('gpEnqueteBody');
+      const regraDuplo = parseInt(document.getElementById('gpRegraDuplo')?.value || '25', 10);
+      const total = palpitesGrupo.length;
+
+      if (total === 0) {
+        enqBody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">Adicione pelo menos 1 palpite para gerar a enquete do grupo.</td></tr>';
+      } else {
+        enqBody.innerHTML = games.map((g, i) => {
+          let c1 = 0, cx = 0, c2 = 0, votosJogo = 0;
+          palpitesGrupo.forEach(p => {
+            const arr = normalizarPickGrupo(p.palpites[i]);
+            arr.forEach(v => {
+              if (v === '1') c1++;
+              else if (v === 'X') cx++;
+              else if (v === '2') c2++;
+              votosJogo++;
+            });
+          });
+          const base = votosJogo || total;
+          const p1 = Math.round((c1 / base) * 100);
+          const px = Math.round((cx / base) * 100);
+          const p2 = Math.round((c2 / base) * 100);
+          const sug = calcularSugestaoJogo(p1, px, p2, regraDuplo).join('-');
+          const hi = (p) => p >= 50 ? 'bg-emerald-600/20 text-emerald-700 dark:text-emerald-300 font-black' : 'text-slate-600 dark:text-slate-300';
+          return `
+            <tr>
+              <td class="py-1.5 px-2 text-center font-black">${g.jg}</td>
+              <td class="py-1.5 px-2 font-semibold truncate max-w-[140px]">${g.mandante} x ${g.visitante}</td>
+              <td class="py-1.5 px-1 text-center ${hi(p1)}">${p1}%</td>
+              <td class="py-1.5 px-1 text-center ${hi(px)}">${px}%</td>
+              <td class="py-1.5 px-1 text-center ${hi(p2)}">${p2}%</td>
+              <td class="py-1.5 px-2 text-center"><span class="px-2 py-0.5 rounded bg-amber-400/20 text-amber-700 dark:text-amber-300 font-black text-[11px]">${sug}</span></td>
+            </tr>`;
+        }).join('');
+      }
+
+      const listEl = document.getElementById('gpParticipantesList');
+      if (total === 0) {
+        listEl.innerHTML = '<div class="text-center py-6 text-slate-400">Nenhum palpite salvo ainda.</div>';
+      } else {
+        listEl.innerHTML = palpitesGrupo.map((p, idx) => {
+          const r = calcularResumoPalpiteGrupo(p.palpites);
+          const linhaPalpites = p.palpites.map(x => normalizarPickGrupo(x).join('')).join(' ');
+          return `
+          <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-extrabold text-slate-800 dark:text-white truncate flex items-center gap-2">
+                <span>${p.nome}</span>
+                <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-600/15 text-emerald-700 dark:text-emerald-300">${formatarValorBRL(r.valor)}</span>
+              </div>
+              <div class="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">${linhaPalpites}</div>
+              <div class="text-[10px] text-slate-400">${r.duplos}D • ${r.triplos}T • ${r.combinacoes.toLocaleString('pt-BR')} aposta(s)</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="carregarPalpiteNoForm(${idx})" class="px-2 py-1 rounded bg-blue-600/15 text-blue-600 dark:text-blue-400 font-bold text-[10px] hover:bg-blue-600/25">Editar</button>
+              <button onclick="removerPalpiteGrupo(${idx})" class="px-2 py-1 rounded bg-red-600/15 text-red-600 dark:text-red-400 font-bold text-[10px] hover:bg-red-600/25">Excluir</button>
+            </div>
+          </div>`;
+        }).join('');
+      }
+    }
+
+    function calcularSugestaoJogo(p1, px, p2, regraDuplo) {
+      const arr = [{ c: '1', p: p1 }, { c: 'X', p: px }, { c: '2', p: p2 }].sort((a, b) => b.p - a.p);
+      const picks = [arr[0].c];
+      if (arr[1].p >= regraDuplo) picks.push(arr[1].c);
+      if (arr[2].p >= 30 && picks.length === 2) picks.push(arr[2].c);
+      return picks.sort((a, b) => ['1', 'X', '2'].indexOf(a) - ['1', 'X', '2'].indexOf(b));
+    }
+
+    function setGpPick(idx, col) {
+      const arr = normalizarPickGrupo(gpFormPicks[idx]);
+      const pos = arr.indexOf(col);
+      if (pos >= 0) arr.splice(pos, 1);
+      else arr.push(col);
+      arr.sort((a, b) => ['1', 'X', '2'].indexOf(a) - ['1', 'X', '2'].indexOf(b));
+      gpFormPicks[idx] = arr.length ? arr : null;
+      renderGrupo();
+    }
+
+    function limparFormularioGrupo() {
+      document.getElementById('gpNomeInput').value = '';
+      document.getElementById('gpTextoRapido').value = '';
+      gpFormPicks = Array(14).fill(null);
+      renderGrupo();
+    }
+
+    function importarPalpiteTextoRapido() {
+      const raw = document.getElementById('gpTextoRapido').value.trim().toUpperCase().replace(/E/g, 'X');
+      if (!raw) { showToast('Cole os 14 sinais (ex: 1 X 1X 1X2 2...).', 'warn'); return; }
+      const tokens = raw.split(/[\s,;/|]+/).map(t => normalizarPickGrupo(t)).filter(a => a.length > 0);
+      if (tokens.length < 14) {
+        showToast(`Foram encontrados ${tokens.length} jogos. Precisa de 14 (aceita seco, duplo ex: 1X e triplo ex: 1X2).`, 'warn');
+        return;
+      }
+      gpFormPicks = tokens.slice(0, 14);
+      renderGrupo();
+      showToast('14 palpites preenchidos! Confira os duplos/triplos e o valor.');
+    }
+
+    function salvarPalpiteParticipante() {
+      const nome = document.getElementById('gpNomeInput').value.trim();
+      if (!nome) { showToast('Digite o nome do participante!', 'warn'); return; }
+      const faltando = gpFormPicks.filter(x => normalizarPickGrupo(x).length === 0).length;
+      if (faltando > 0) { showToast(`Faltam ${faltando} jogo(s) para marcar.`, 'warn'); return; }
+
+      const palpitesNorm = gpFormPicks.map(x => normalizarPickGrupo(x));
+      const existing = palpitesGrupo.findIndex(p => p.nome.toLowerCase() === nome.toLowerCase());
+      const entry = { nome, palpites: palpitesNorm, salvoEm: new Date().toISOString() };
+      if (existing >= 0) {
+        palpitesGrupo[existing] = entry;
+        showToast(`Palpite de ${nome} atualizado!`);
+      } else {
+        palpitesGrupo.push(entry);
+        showToast(`Palpite de ${nome} salvo!`);
+      }
+      salvarLocalStorage();
+      limparFormularioGrupo();
+    }
+
+    function carregarPalpiteNoForm(idx) {
+      const p = palpitesGrupo[idx];
+      if (!p) return;
+      document.getElementById('gpNomeInput').value = p.nome;
+      gpFormPicks = p.palpites.map(x => {
+        const arr = normalizarPickGrupo(x);
+        return arr.length ? arr : null;
+      });
+      renderGrupo();
+      showToast(`Palpite de ${p.nome} carregado para edição.`);
+    }
+
+    function removerPalpiteGrupo(idx) {
+      const p = palpitesGrupo[idx];
+      if (!p) return;
+      palpitesGrupo.splice(idx, 1);
+      salvarLocalStorage();
+      renderGrupo();
+      showToast(`Palpite de ${p.nome} removido.`);
+    }
+
+    function limparTodosPalpitesGrupo() {
+      if (!palpitesGrupo.length) return;
+      palpitesGrupo = [];
+      salvarLocalStorage();
+      renderGrupo();
+      showToast('Lista de palpites do grupo limpa.');
+    }
+
+    function aplicarMelhorJogoDoGrupo() {
+      if (!palpitesGrupo.length) { showToast('Adicione palpites do grupo primeiro!', 'warn'); return; }
+      const regraDuplo = parseInt(document.getElementById('gpRegraDuplo')?.value || '25', 10);
+      const total = palpitesGrupo.length;
+      volante = games.map((g, i) => {
+        let c1 = 0, cx = 0, c2 = 0, votosJogo = 0;
+        palpitesGrupo.forEach(p => {
+          normalizarPickGrupo(p.palpites[i]).forEach(v => {
+            if (v === '1') c1++;
+            else if (v === 'X') cx++;
+            else if (v === '2') c2++;
+            votosJogo++;
+          });
+        });
+        const base = votosJogo || total;
+        return calcularSugestaoJogo(Math.round((c1 / base) * 100), Math.round((cx / base) * 100), Math.round((c2 / base) * 100), regraDuplo);
+      });
+      salvarLocalStorage();
+      renderVolante();
+      switchTab('aba2');
+      showToast(`Melhor jogo do grupo (${total} palpites) aplicado na Aba 2!`);
+    }
+
+    function copiarResumoEnqueteWhatsApp() {
+      if (!palpitesGrupo.length) { showToast('Adicione palpites do grupo primeiro!', 'warn'); return; }
+      const regraDuplo = parseInt(document.getElementById('gpRegraDuplo')?.value || '25', 10);
+      const total = palpitesGrupo.length;
+      let txt = `📊 *ENQUETE DO GRUPO — LOTECA ${meta.concurso}*\n`;
+      txt += `👥 Participantes: ${total}\n`;
+      txt += `--------------------------------\n`;
+      games.forEach((g, i) => {
+        let c1 = 0, cx = 0, c2 = 0, votosJogo = 0;
+        palpitesGrupo.forEach(p => {
+          normalizarPickGrupo(p.palpites[i]).forEach(v => {
+            if (v === '1') c1++;
+            else if (v === 'X') cx++;
+            else if (v === '2') c2++;
+            votosJogo++;
+          });
+        });
+        const base = votosJogo || total;
+        const p1 = Math.round((c1 / base) * 100);
+        const px = Math.round((cx / base) * 100);
+        const p2 = Math.round((c2 / base) * 100);
+        const sug = calcularSugestaoJogo(p1, px, p2, regraDuplo).join('-');
+        txt += `*JG ${String(g.jg).padStart(2, '0')}* ${g.mandante} x ${g.visitante}\n`;
+        txt += `1: ${p1}% | X: ${px}% | 2: ${p2}% → *${sug}*\n`;
+      });
+      txt += `--------------------------------\n`;
+      txt += `🏆 Gerado no LOTECA PRO`;
+      copiarTexto(txt, 'Enquete copiada! Pronto para colar no WhatsApp.');
+    }
+
+    function exportarPalpitesGrupoJson() {
+      const blob = new Blob([JSON.stringify({ concurso: meta.concurso, palpitesGrupo }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `palpites_grupo_loteca_${meta.concurso.replace(/\s+/g, '_')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON dos palpites exportado!');
+    }
+
+    function importarPalpitesGrupoJson(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const list = Array.isArray(parsed) ? parsed : parsed.palpitesGrupo;
+          if (!Array.isArray(list)) { showToast('Arquivo JSON inválido.', 'error'); return; }
+          palpitesGrupo = list;
+          salvarLocalStorage();
+          renderGrupo();
+          showToast(`${palpitesGrupo.length} palpite(s) importado(s)!`);
+        } catch (err) {
+          showToast('Erro ao ler o arquivo JSON.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+  </script>
+  <style>
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .no-print { display: none !important; }
+      .print-grid { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; }
+      .ticket-card { break-inside: avoid; border: 1px solid #000 !important; box-shadow: none !important; }
+    }
+    .tab-active {
+      border-bottom: 3px solid #f59e0b;
+      color: #f59e0b;
+      font-weight: 700;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.08); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.7); }
+
+  /* ===== LOTECA PRO — camada visual aprimorada ===== */
+  :root { color-scheme: light; }
+  html { scroll-behavior: smooth; }
+  body { letter-spacing: -0.012em; }
+  button, input, select, textarea { font: inherit; }
+  button { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, input:focus-visible, select:focus-visible,
+  textarea:focus-visible {
+    outline: 3px solid rgba(245,158,11,.65);
+    outline-offset: 2px;
+  }
+  ::selection { background: rgba(245,158,11,.28); }
+  .tab-btn { position: relative; border-radius: 10px 10px 0 0; }
+  .tab-btn:hover { background: rgba(255,255,255,.07); }
+  .tab-active { color: #fbbf24 !important; }
+  .tab-active::after {
+    content: ""; position: absolute; left: 12px; right: 12px; bottom: 0;
+    height: 3px; border-radius: 8px 8px 0 0; background: #f59e0b;
+  }
+  .tab-section { animation: sectionIn .22s ease-out; }
+  @keyframes sectionIn {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  main > section > .bg-white,
+  main > section > div.bg-white {
+    box-shadow: 0 8px 26px rgba(15,23,42,.045);
+    transition: box-shadow .2s ease, border-color .2s ease;
+  }
+  main > section > div.bg-white:hover {
+    box-shadow: 0 12px 32px rgba(15,23,42,.075);
+  }
+  table thead th { white-space: nowrap; }
+  table tbody tr { transition: background-color .15s ease; }
+  table tbody tr:hover { background: rgba(148,163,184,.075); }
+  input, select, textarea {
+    accent-color: #d97706;
+  }
+  input:not([type="checkbox"]):not([type="radio"]),
+  select, textarea {
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  input:not([type="checkbox"]):not([type="radio"]):focus,
+  select:focus, textarea:focus {
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 0 3px rgba(245,158,11,.13);
+  }
+  #toast { backdrop-filter: blur(12px); }
+  .ticket-card { transition: transform .18s ease, box-shadow .18s ease; }
+  .ticket-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px rgba(15,23,42,.12);
+  }
+  .theme-icon { display: inline-block; transition: transform .25s ease; }
+  button:hover .theme-icon { transform: rotate(-14deg) scale(1.08); }
+  /* Alvos de toque maiores em celulares */
+  @media (max-width: 640px) {
+    header .max-w-7xl { padding-top: .65rem; padding-bottom: .65rem; }
+    nav .max-w-7xl { gap: .25rem; }
+    .tab-btn { padding: .8rem .7rem; font-size: .72rem; }
+    main { padding-top: 1rem !important; }
+    main > section { gap: 1rem !important; }
+    table { min-width: 720px; }
+    button { min-height: 34px; }
+    #toast { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      scroll-behavior: auto !important;
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+    }
+  }
+  @media print {
+    header { position: static !important; }
+    body { background: #fff !important; }
+    .tab-section { display: block !important; animation: none !important; }
+    .ticket-card { transform: none !important; }
+  }
+
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen transition-colors duration-200">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl px-4 py-3 text-sm font-semibold shadow-2xl border transition-all duration-300"></div>
+
+  <!-- Cabeçalho Principal -->
+  <header class="bg-gradient-to-r from-[#0f2b5b] via-[#133875] to-[#0b1f42] text-white shadow-lg sticky top-0 z-40 no-print">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black text-xl shadow-md">
+            L
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-black tracking-tight leading-tight flex items-center gap-2">
+              LOTECA <span class="text-amber-400">PRO</span>
+              <span class="text-[10px] uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 rounded-full font-bold">98%+ Cobertura</span>
+            </h1>
+            <p class="text-[11px] text-blue-200">Análise, Prognóstico, Bolsa & Fechamentos Econômicos</p>
+          </div>
+        </div>
+        <button id="themeToggleMobile" onclick="toggleTheme()" class="lg:hidden p-2 rounded-lg bg-white/10 hover:bg-white/20 transition" title="Alternar tema">
+          <span class="theme-icon">🌙</span>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="bg-white/10 backdrop-blur px-3 py-1.5 rounded-lg flex items-center gap-1.5 border border-white/15">
+          <span class="text-blue-200 font-medium">Concurso:</span>
+          <input id="headerConcurso" type="text" class="bg-transparent font-black text-amber-300 w-24 outline-none" onchange="saveMetaFromHeader()" />
+        </div>
+        <div class="bg-white/10 backdrop-blur px-3 py-1.5 rounded-lg flex items-center gap-1.5 border border-white/15">
+          <span class="text-blue-200 font-medium">Prêmio:</span>
+          <input id="headerPremio" type="text" class="bg-transparent font-bold text-emerald-300 w-32 outline-none" onchange="saveMetaFromHeader()" />
+        </div>
+        <div class="bg-white/10 backdrop-blur px-3 py-1.5 rounded-lg flex items-center gap-1.5 border border-white/15">
+          <span class="text-blue-200 font-medium">Prazo:</span>
+          <input id="headerPrazo" type="text" class="bg-transparent font-semibold text-white w-36 outline-none" onchange="saveMetaFromHeader()" />
+        </div>
+        <button onclick="openEditModal()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold px-3 py-2 rounded-lg shadow transition flex items-center gap-1.5">
+          <span>✏️</span> Atualizar Grade
+        </button>
+        <button onclick="toggleTheme()" class="hidden lg:inline-flex p-2 rounded-lg bg-white/10 hover:bg-white/20 transition" title="Alternar tema">
+          <span class="theme-icon">🌙</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="bg-[#0a1d3d]/90 border-t border-white/10">
+      <div class="max-w-7xl mx-auto px-4 flex overflow-x-auto gap-1 sm:gap-6 text-xs sm:text-sm">
+        <button onclick="switchTab('aba1')" id="btn-aba1" class="tab-btn tab-active whitespace-nowrap px-3 py-3 transition flex items-center gap-1.5">
+          📊 1. Grade & Prognóstico
+        </button>
+        <button onclick="switchTab('aba2')" id="btn-aba2" class="tab-btn text-blue-200 hover:text-white whitespace-nowrap px-3 py-3 transition flex items-center gap-1.5">
+          📝 2. Volante & Voz
+        </button>
+        <button onclick="switchTab('aba3')" id="btn-aba3" class="tab-btn text-blue-200 hover:text-white whitespace-nowrap px-3 py-3 transition flex items-center gap-1.5">
+          🧮 3. Fechamentos (13 e 14 pts)
+        </button>
+        <button onclick="switchTab('aba4')" id="btn-aba4" class="tab-btn text-blue-200 hover:text-white whitespace-nowrap px-3 py-3 transition flex items-center gap-1.5">
+          ✅ 4. Conferidor & Ao Vivo
+        </button>
+        <button onclick="switchTab('aba5')" id="btn-aba5" class="tab-btn text-blue-200 hover:text-white whitespace-nowrap px-3 py-3 transition flex items-center gap-1.5">
+          👥 5. Palpites do Grupo (WhatsApp)
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-3 sm:px-4 py-5 space-y-6">
+
+    <!-- ==================== ABA 1: GRADE & PROGNÓSTICO ==================== -->
+    <section id="aba1" class="tab-section space-y-6">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-slate-800">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Enquete & Termômetro de Favoritismo — <span id="aba1TitleConcurso" class="text-amber-500">1290 FS</span>
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Visualização inspirada nos mapas profissionais de enquete da Loteca. Enquete não é jogo: use para cercar zebras e surpresas.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+            <span class="px-2.5 py-1 rounded-md bg-emerald-800 text-white">🦍 Super Fav. 80–100%</span>
+            <span class="px-2.5 py-1 rounded-md bg-emerald-500 text-white">🦁 Favorito 51–79%</span>
+            <span class="px-2.5 py-1 rounded-md bg-cyan-500 text-white">🔵 Normal 26–50%</span>
+            <span class="px-2.5 py-1 rounded-md bg-amber-400 text-slate-950">😱 Surpresa 13–25%</span>
+            <span class="px-2.5 py-1 rounded-md bg-red-600 text-white">🦓 Zebra 0–12%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm border-collapse">
+            <thead>
+              <tr class="bg-[#0f2b5b] text-white text-[11px] uppercase tracking-wider">
+                <th class="py-2.5 px-2 text-center w-10">JG</th>
+                <th class="py-2.5 px-3 text-left">Mandante</th>
+                <th class="py-2.5 px-2 text-center w-20">COL 1</th>
+                <th class="py-2.5 px-2 text-center w-20">X</th>
+                <th class="py-2.5 px-2 text-center w-20">COL 2</th>
+                <th class="py-2.5 px-3 text-right">Visitante</th>
+                <th class="py-2.5 px-3 text-center hidden md:table-cell">Competição</th>
+                <th class="py-2.5 px-3 text-center hidden sm:table-cell">Dia/Hora</th>
+                <th class="py-2.5 px-2 text-center w-24">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaEnqueteBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-md border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+              💹 Analisando a Bolsa Esportiva (Cálculo Automático)
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Cruzamento automático das Odds (justas) para estimar o grau de dificuldade do concurso.</p>
+          </div>
+          <div id="bolsaBadge" class="text-xs font-extrabold px-3 py-1.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"></div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="rounded-xl p-3.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase">Odd Total (Favoritos)</div>
+            <div id="bolsaOddTotal" class="text-2xl font-black text-amber-500 mt-1">0</div>
+            <div id="bolsaOddDesc" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Multiplicação das menores odds</div>
+          </div>
+          <div class="rounded-xl p-3.5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60">
+            <div class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 uppercase">Grandes Favoritos (&lt; 1,50)</div>
+            <div id="bolsaGrandesFav" class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">0</div>
+            <div id="bolsaGrandesFavList" class="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 mt-0.5 truncate">-</div>
+          </div>
+          <div class="rounded-xl p-3.5 bg-cyan-50 dark:bg-cyan-950/30 border border-cyan-200 dark:border-cyan-800/60">
+            <div class="text-[11px] font-semibold text-cyan-700 dark:text-cyan-400 uppercase">Bons Favoritos (1,50–2,00)</div>
+            <div id="bolsaBonsFav" class="text-2xl font-black text-cyan-600 dark:text-cyan-400 mt-1">0</div>
+            <div id="bolsaBonsFavList" class="text-[11px] text-cyan-700/80 dark:text-cyan-300/80 mt-0.5 truncate">-</div>
+          </div>
+          <div class="rounded-xl p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60">
+            <div class="text-[11px] font-semibold text-red-700 dark:text-red-400 uppercase">Zebras / Cotas &gt; 6,00</div>
+            <div id="bolsaZebrasCount" class="text-2xl font-black text-red-600 dark:text-red-400 mt-1">0</div>
+            <div class="text-[11px] text-red-700/80 dark:text-red-300/80 mt-0.5">Colunas com risco elevado</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-emerald-600/10 border border-emerald-500/30">
+            <div class="font-extrabold text-emerald-700 dark:text-emerald-400 mb-1">🎯 Melhores Secos</div>
+            <div id="destaqueSecos" class="text-slate-700 dark:text-slate-300 font-medium leading-relaxed"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-blue-600/10 border border-blue-500/30">
+            <div class="font-extrabold text-blue-700 dark:text-blue-400 mb-1">⚖️ Dignos de Triplo</div>
+            <div id="destaqueTriplos" class="text-slate-700 dark:text-slate-300 font-medium leading-relaxed"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
+            <div class="font-extrabold text-amber-700 dark:text-amber-400 mb-1">🤝 Tendência de Empate (X)</div>
+            <div id="destaqueEmpates" class="text-slate-700 dark:text-slate-300 font-medium leading-relaxed"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-red-600/10 border border-red-500/30">
+            <div class="font-extrabold text-red-700 dark:text-red-400 mb-1">🦓 Alerta de Zebras</div>
+            <div id="destaqueZebras" class="text-slate-700 dark:text-slate-300 font-medium leading-relaxed"></div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-sm font-extrabold flex items-center gap-2">📊 Divergência: Mercado (Odds Fair) vs. Enquete da Comunidade</h4>
+            <div class="flex items-center gap-3 text-[11px] font-bold">
+              <span class="flex items-center gap-1"><span class="w-3 h-2.5 rounded bg-blue-500 inline-block"></span> Mercado (Fair)</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-2.5 rounded bg-emerald-500 inline-block"></span> Comunidade</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-2.5 rounded bg-amber-400 inline-block"></span> Divergência ≥ 12%</span>
+            </div>
+          </div>
+          <div id="graficoDivergencia" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold">📈 Raio-X Estatístico — Classificação, Sequência & Aproveitamento (Casa x Fora)</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Comparativo de rendimento como mandante vs visitante.</p>
+          </div>
+          <div class="flex flex-wrap gap-1 text-[10px] font-bold">
+            <span class="px-2 py-0.5 rounded bg-emerald-800 text-white">Ótimo 80–100%</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500 text-white">Bom 51–79%</span>
+            <span class="px-2 py-0.5 rounded bg-cyan-500 text-white">Regular 31–50%</span>
+            <span class="px-2 py-0.5 rounded bg-amber-400 text-slate-950">Ruim 23–30%</span>
+            <span class="px-2 py-0.5 rounded bg-red-600 text-white">Péssimo 0–22%</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-800 text-white text-[10px] uppercase tracking-wider">
+                <th class="py-2 px-2 text-center w-8">JG</th>
+                <th class="py-2 px-2 text-left">Mandante (Casa)</th>
+                <th class="py-2 px-2 text-center">Class.</th>
+                <th class="py-2 px-2 text-center hidden md:table-cell">Seq. Casa</th>
+                <th class="py-2 px-2 text-center w-24">Apr. Casa</th>
+                <th class="py-2 px-1 text-center text-amber-400">X</th>
+                <th class="py-2 px-2 text-right">Visitante (Fora)</th>
+                <th class="py-2 px-2 text-center">Class.</th>
+                <th class="py-2 px-2 text-center hidden md:table-cell">Seq. Fora</th>
+                <th class="py-2 px-2 text-center w-24">Apr. Fora</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaRaioXBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 2: VOLANTE INTERATIVO & COMANDO DE VOZ ==================== -->
+    <section id="aba2" class="tab-section hidden space-y-4">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-md border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center gap-3">
+        <button id="btnVoz" onclick="toggleVoice()" class="px-4 py-2.5 rounded-xl bg-[#0f2b5b] hover:bg-[#163d80] text-white font-black text-xs sm:text-sm shadow flex items-center justify-center gap-2 transition whitespace-nowrap">
+          <span id="vozIcon">🎙️</span> <span id="vozLabel">Comando de Voz</span>
+        </button>
+        <div class="flex-1 flex flex-col sm:flex-row gap-2">
+          <input id="vozInputTexto" type="text" placeholder="Ex: jogo 1 coluna 1 | 2 empate | 3 duplo 1 e 2 | 7 triplo" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold outline-none focus:border-amber-400" onkeydown="if(event.key==='Enter') executarComandoTexto()" />
+          <button onclick="executarComandoTexto()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition">Aplicar</button>
+        </div>
+        <div id="vozStatus" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-xs">Pronto para ouvir (pt-BR)</div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div class="bg-gradient-to-r from-red-600 to-rose-700 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 font-black text-base sm:text-lg tracking-wide">
+              <span>🍀 LOTECA</span>
+              <span id="volanteConcursoBadge" class="bg-white text-red-700 px-2.5 py-0.5 rounded-lg text-sm font-black">1290</span>
+            </div>
+            <div class="text-xs font-semibold text-red-100">Clique em 1, X ou 2 para marcar Seco, Duplo ou Triplo</div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr class="bg-rose-50 dark:bg-slate-800 text-rose-900 dark:text-slate-200 text-[11px] uppercase">
+                  <th class="py-2 px-2 text-center w-10">JG</th>
+                  <th class="py-2 px-2 text-center w-14">COL 1</th>
+                  <th class="py-2 px-2 text-right">Mandante</th>
+                  <th class="py-2 px-2 text-center w-14">X</th>
+                  <th class="py-2 px-2 text-left">Visitante</th>
+                  <th class="py-2 px-2 text-center w-14">COL 2</th>
+                  <th class="py-2 px-2 text-center hidden sm:table-cell">Tipo</th>
+                </tr>
+              </thead>
+              <tbody id="volanteBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 space-y-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-md border border-slate-200 dark:border-slate-800 space-y-3">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">Resumo do Volante</h3>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800">
+                <div class="text-[10px] font-bold text-slate-500 uppercase">Secos</div>
+                <div id="resumoSecos" class="text-xl font-black text-emerald-600 dark:text-emerald-400">0</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800">
+                <div class="text-[10px] font-bold text-slate-500 uppercase">Duplos</div>
+                <div id="resumoDuplos" class="text-xl font-black text-blue-600 dark:text-blue-400">0</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800">
+                <div class="text-[10px] font-bold text-slate-500 uppercase">Triplos</div>
+                <div id="resumoTriplos" class="text-xl font-black text-purple-600 dark:text-purple-400">0</div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-600 dark:text-slate-300">Total de Combinações:</span>
+                <span id="resumoCombinacoes" class="font-black text-slate-900 dark:text-white">0</span>
+              </div>
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-600 dark:text-slate-300">Valor unitário da aposta:</span>
+                <span class="font-semibold">
+                  R$ <input id="valorApostaUnitaria" type="number" step="0.50" min="0.50" value="2.00" onchange="updateVolanteSummary()" class="w-16 text-right bg-transparent border-b border-amber-500 font-bold outline-none" />
+                </span>
+              </div>
+              <div class="flex justify-between text-sm pt-1 border-t border-amber-200 dark:border-amber-800">
+                <span class="font-bold text-amber-800 dark:text-amber-300">Custo Aposta Cheia:</span>
+                <span id="resumoCustoCheio" class="font-black text-amber-700 dark:text-amber-300">R$ 0,00</span>
+              </div>
+            </div>
+
+            <button onclick="switchTab('aba3')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow transition flex items-center justify-center gap-2">
+              🧮 Reduzir no Fechamento (13/14 pts)
+            </button>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-md border border-slate-200 dark:border-slate-800 space-y-2.5">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">Sugestões Rápidas</h3>
+            <button onclick="aplicarPalpiteEspecialista()" class="w-full py-2.5 px-3 rounded-xl bg-[#0f2b5b] hover:bg-[#163d80] text-white font-bold text-xs shadow transition text-left flex items-center justify-between">
+              <span>⭐ Aplicar Palpite do Especialista (1290)</span>
+              <span class="text-amber-400">→</span>
+            </button>
+            <button onclick="aplicarSugestao('secos')" class="w-full py-2 px-3 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-800 dark:text-emerald-300 font-bold text-xs border border-emerald-500/30 transition text-left">
+              🎯 Preencher Melhores Secos (Enquete + Odds)
+            </button>
+            <button onclick="aplicarSugestao('duplos')" class="w-full py-2 px-3 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 text-blue-800 dark:text-blue-300 font-bold text-xs border border-blue-500/30 transition text-left">
+              🛡️ Adicionar Duplos nos Jogos Equilibrados
+            </button>
+            <button onclick="aplicarSugestao('triplo')" class="w-full py-2 px-3 rounded-xl bg-purple-600/15 hover:bg-purple-600/25 text-purple-800 dark:text-purple-300 font-bold text-xs border border-purple-500/30 transition text-left">
+              🎲 Marcar Triplo no Jogo + Imprevisível
+            </button>
+            <button onclick="aplicarSugestao('limpar')" class="w-full py-2 px-3 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition text-left">
+              🧹 Limpar Marcações (1 na coluna 1)
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 3: FECHAMENTOS ECONÔMICOS ==================== -->
+    <section id="aba3" class="tab-section hidden space-y-5">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-md border border-slate-200 dark:border-slate-800 no-print">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+              🧮 Gerador de Fechamentos Econômicos (98%+ de Garantia)
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Puxa automaticamente seus Secos, Duplos e Triplos da Aba 2 e usa algoritmo de cobertura gulosa (<em>Greedy Set Cover</em>) para gerar a menor quantidade de cartões simples possível.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="fechamentoAlvo" class="bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold outline-none">
+              <option value="13">Garantia 13 Pontos (Redução Forte — 98%+)</option>
+              <option value="14">Desdobramento Cheio (14 Pontos — 100%)</option>
+            </select>
+            <button onclick="gerarFechamento()" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow transition flex items-center gap-1.5">
+              ⚡ Gerar Fechamento
+            </button>
+          </div>
+        </div>
+
+        <!-- Controle de Orçamento Máximo (R$ 20 a R$ 800) -->
+        <div class="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h4 class="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-white flex items-center gap-1.5">
+                💰 Orçamento Máximo de Investimento (R$ 20,00 até R$ 800,00)
+              </h4>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Defina quanto deseja investir nos cartões gerados ou no volante com duplos/triplos.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-500 dark:text-slate-400">Teto:</span>
+              <span id="budgetDisplayValue" class="text-lg font-black text-emerald-600 dark:text-emerald-400">R$ 300,00</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col md:flex-row md:items-center gap-3">
+            <input id="budgetSlider" type="range" min="20" max="800" step="10" value="300" oninput="setBudget(this.value)" class="flex-1 accent-emerald-500 cursor-pointer" />
+            <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+              <button type="button" onclick="setBudget(20)" class="budget-btn px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-emerald-500 hover:text-white transition">R$ 20</button>
+              <button type="button" onclick="setBudget(50)" class="budget-btn px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-emerald-500 hover:text-white transition">R$ 50</button>
+              <button type="button" onclick="setBudget(100)" class="budget-btn px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-emerald-500 hover:text-white transition">R$ 100</button>
+              <button type="button" onclick="setBudget(200)" class="budget-btn px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-emerald-500 hover:text-white transition">R$ 200</button>
+              <button type="button" onclick="setBudget(300)" class="budget-btn px-2.5 py-1 rounded-lg bg-emerald-600 text-white transition">R$ 300</button>
+              <button type="button" onclick="setBudget(500)" class="budget-btn px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-emerald-500 hover:text-white transition">R$ 500</button>
+              <button type="button" onclick="setBudget(800)" class="budget-btn px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-emerald-500 hover:text-white transition">R$ 800</button>
+            </div>
+          </div>
+
+          <div id="budgetStatusBox" class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+            <span id="budgetStatusText">Aguardando geração do fechamento...</span>
+            <span id="budgetRemainingText">Saldo disponível: R$ 300,00</span>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+            <input type="checkbox" id="chkLimitarOrcamento" class="rounded accent-emerald-500" />
+            Limitar automaticamente a quantidade de cartões simples ao orçamento máximo selecionado
+          </label>
+        </div>
+
+        <!-- Filtros Opcionais -->
+        <div class="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <label class="flex items-center gap-2 text-xs font-extrabold text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input type="checkbox" id="chkUsarFiltros" class="rounded accent-amber-500" />
+              Ativar Filtros Estatísticos nos Cartões (Opcional)
+            </label>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Filtra combinações fora do padrão da rodada</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px]">
+            <div>
+              <label class="block text-slate-500 font-bold">Mín. Empates</label>
+              <input id="fltMinX" type="number" min="0" max="14" value="1" class="w-full mt-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-2 py-1 font-bold text-center outline-none" />
+            </div>
+            <div>
+              <label class="block text-slate-500 font-bold">Máx. Empates</label>
+              <input id="fltMaxX" type="number" min="0" max="14" value="6" class="w-full mt-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-2 py-1 font-bold text-center outline-none" />
+            </div>
+            <div>
+              <label class="block text-slate-500 font-bold">Mín. Col 1</label>
+              <input id="fltMin1" type="number" min="0" max="14" value="4" class="w-full mt-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-2 py-1 font-bold text-center outline-none" />
+            </div>
+            <div>
+              <label class="block text-slate-500 font-bold">Máx. Col 1</label>
+              <input id="fltMax1" type="number" min="0" max="14" value="11" class="w-full mt-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-2 py-1 font-bold text-center outline-none" />
+            </div>
+            <div>
+              <label class="block text-slate-500 font-bold">Mín. Col 2</label>
+              <input id="fltMin2" type="number" min="0" max="14" value="0" class="w-full mt-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-2 py-1 font-bold text-center outline-none" />
+            </div>
+            <div>
+              <label class="block text-slate-500 font-bold">Máx. Col 2</label>
+              <input id="fltMax2" type="number" min="0" max="14" value="6" class="w-full mt-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-2 py-1 font-bold text-center outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <div id="fechamentoStats" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <div class="text-[10px] font-bold text-slate-500 uppercase">Aposta Cheia (14 pts)</div>
+            <div id="statCombCheia" class="text-lg font-black">0 jogos</div>
+            <div id="statCustoCheio" class="text-xs text-red-600 dark:text-red-400 font-bold">R$ 0,00</div>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
+            <div class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase">Com Fechamento</div>
+            <div id="statCombReduzida" class="text-lg font-black text-emerald-700 dark:text-emerald-300">0 jogos</div>
+            <div id="statCustoReduzido" class="text-xs text-emerald-600 dark:text-emerald-400 font-bold">R$ 0,00</div>
+          </div>
+          <div class="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800">
+            <div class="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase">Economia</div>
+            <div id="statEconomiaPct" class="text-lg font-black text-blue-700 dark:text-blue-300">0%</div>
+            <div id="statEconomiaReais" class="text-xs text-blue-600 dark:text-blue-400 font-bold">R$ 0,00</div>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+            <div class="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase">Cobertura 13 pts</div>
+            <div id="statCov13" class="text-lg font-black text-amber-600 dark:text-amber-400">—</div>
+            <div class="text-[10px] text-amber-700/80 dark:text-amber-300/80">Dentro das marcações</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+          <button onclick="exportarTxt()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition flex items-center gap-1.5">
+            💾 Exportar .TXT (Padrão)
+          </button>
+          <button onclick="copiarJogos()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition flex items-center gap-1.5">
+            📋 Copiar Jogos
+          </button>
+          <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5">
+            🖨️ Imprimir Volantes
+          </button>
+          <button onclick="switchTab('aba4')" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 dark:text-amber-300 border border-amber-500/40 text-xs font-bold transition flex items-center gap-1.5 ml-auto">
+            ✅ Conferir no Simulador →
+          </button>
+        </div>
+
+        <!-- Exportação Injoloca -->
+        <div class="mt-4 p-4 rounded-xl bg-slate-950/60 border border-emerald-500/30 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs sm:text-sm font-black text-emerald-400 uppercase tracking-wide flex items-center gap-1.5">
+              🚀 Exportação Pronta para o Injoloca
+            </h4>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select id="injoEmpate" onchange="atualizarSaidaInjoloca()" class="rounded-lg bg-slate-800 border border-slate-700 text-white px-2 py-1 font-bold outline-none">
+                <option value="X">Empate: X</option>
+                <option value="E">Empate: E</option>
+                <option value="0">Empate: 0</option>
+              </select>
+              <select id="injoSep" onchange="atualizarSaidaInjoloca()" class="rounded-lg bg-slate-800 border border-slate-700 text-white px-2 py-1 font-bold outline-none">
+                <option value=" ">Separador: Espaço</option>
+                <option value=";">Separador: ;</option>
+                <option value=",">Separador: ,</option>
+                <option value="">Separador: Colado</option>
+              </select>
+              <label class="flex items-center gap-1.5 text-slate-300 font-semibold cursor-pointer">
+                <input type="checkbox" id="injoCabecalho" onchange="atualizarSaidaInjoloca()" class="rounded accent-emerald-500" />
+                Cabeçalho J01:
+              </label>
+            </div>
+          </div>
+          <textarea id="injoOutput" rows="5" readonly placeholder="Gere um fechamento acima para visualizar os cartões formatados para o Injoloca..." class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 font-mono text-xs text-emerald-300 outline-none"></textarea>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="copiarInjoloca()" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">📋 Copiar p/ Injoloca</button>
+            <button onclick="baixarTxtInjoloca()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">💾 Baixar .TXT (Injoloca)</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="listaCartoesContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 print-grid">
+        <div class="col-span-full text-center py-12 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500">
+          Marque seus Secos, Duplos e Triplos na <strong>Aba 2 (Volante Interativo)</strong> e clique em <strong>"Gerar Fechamento"</strong>.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 4: CONFERIDOR & AO VIVO ==================== -->
+    <section id="aba4" class="tab-section hidden space-y-5">
+      <!-- Barra de Configuração API-Football (Oculta até clicar em API) -->
+      <div id="apiConfigPanel" class="hidden bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-md border border-emerald-500/40 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">⚙️ Conexão Real — Dados Futebol (Principal) + API-Football (Reserva)</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Consulta primeiro a <strong>Dados Futebol</strong> (ao vivo internacional + rodadas Brasil) e usa a <strong>API-Football</strong> como reserva quando necessário. Recomendado: para produção, use um endpoint proxy no servidor para não expor chaves no HTML.</p>
+          </div>
+          <button onclick="toggleApiPanel()" class="text-xs font-bold px-2 py-1 rounded bg-slate-200 dark:bg-slate-800">Fechar</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+          <div class="sm:col-span-2">
+            <label class="font-bold text-slate-500">Chave Dados Futebol (Principal)</label>
+            <input id="dfKeyInput" type="password" placeholder="Cole sua chave da Dados Futebol..." class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="font-bold text-slate-500">URL Proxy / Servidor (Opcional — Mais Seguro)</label>
+            <input id="dfProxyInput" type="text" placeholder="Ex: /api/loteca-live (evita expor chave no HTML)" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
+          <div class="sm:col-span-2">
+            <label class="font-bold text-slate-500">API Key Reserva — API-Football (x-apisports-key)</label>
+            <input id="apiKeyInput" type="password" placeholder="Cole sua chave reserva da API-Football..." class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono outline-none" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-500">Data dos Jogos</label>
+            <input id="apiDateInput" type="date" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold outline-none" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-500">Data final</label>
+            <input id="apiEndDateInput" type="date" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold outline-none" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-500">Auto-atualizar (seg)</label>
+            <select id="apiIntervalInput" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold outline-none">
+              <option value="0">Manual</option>
+              <option value="60">A cada 60s</option>
+              <option value="120" selected>A cada 2 min</option>
+              <option value="180">A cada 3 min</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="apiLastUpdate" class="text-[11px] text-slate-500 dark:text-slate-400">Nenhuma consulta realizada ainda.</span>
+            <select id="selectConcursoHistorico" onchange="trocarVisualizacaoConcurso(this.value)" class="hidden text-[11px] font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 outline-none">
+              <option value="atual">Concurso Atual</option>
+            </select>
+          </div>
+          <button onclick="salvarConfigApi()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow">💾 Salvar & Testar APIs</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div class="bg-[#0f2b5b] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+                Ao Vivo, Placar & Resultado Oficial
+              </h2>
+              <p class="text-[11px] text-blue-200">Consulte placares reais, acompanhe jogos em andamento e confira resultados encerrados. A simulação é apenas demonstrativa.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="buscarPlacaresReais()" id="btnBuscarReal" class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-bold text-xs hover:bg-red-500 transition">
+                🔴 Buscar Placar Real
+              </button>
+              <button onclick="toggleApiPanel()" class="px-2 py-1 rounded-lg bg-white/15 text-white font-bold text-xs hover:bg-white/25 transition" title="Configurar API-Football">
+                ⚙️ API
+              </button>
+              <button onclick="toggleSimulacaoAoVivo()" id="btnSimularAoVivo" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-white font-bold text-xs hover:bg-emerald-400 transition">
+                ▶️ Simular (teste)
+              </button>
+              <button onclick="simularResultadoAleatorio()" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold text-xs hover:bg-amber-300 transition">
+                🎲 Favoritos
+              </button>
+              <button onclick="limparResultadosOficiais()" class="px-2.5 py-1 rounded-lg bg-white/15 text-white font-bold text-xs hover:bg-white/25 transition">
+                Limpar
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr class="bg-slate-100 dark:bg-slate-800 text-[11px] uppercase text-slate-600 dark:text-slate-300">
+                  <th class="py-2 px-2 text-center w-8">JG</th>
+                  <th class="py-2 px-2 text-right">Mandante</th>
+                  <th class="py-2 px-2 text-center w-32">Placar / Status</th>
+                  <th class="py-2 px-2 text-left">Visitante</th>
+                  <th class="py-2 px-1 text-center w-10">1</th>
+                  <th class="py-2 px-1 text-center w-10">X</th>
+                  <th class="py-2 px-1 text-center w-10">2</th>
+                </tr>
+              </thead>
+              <tbody id="conferidorBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-md border border-slate-200 dark:border-slate-800 space-y-4">
+            <h3 class="text-base font-extrabold">🏆 Resumo da Conferência</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Baseado nos <strong id="confTotalCartoes">0</strong> cartões gerados na Aba 3 (Fechamentos).
+            </p>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40">
+                <span class="font-extrabold text-emerald-700 dark:text-emerald-300">14 Pontos (Prêmio Máximo)</span>
+                <span id="pts14" class="text-2xl font-black text-emerald-600 dark:text-emerald-400">0</span>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-xl bg-blue-500/15 border border-blue-500/40">
+                <span class="font-extrabold text-blue-700 dark:text-blue-300">13 Pontos (2ª Faixa)</span>
+                <span id="pts13" class="text-2xl font-black text-blue-600 dark:text-blue-400">0</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
+                <span class="font-bold text-amber-700 dark:text-amber-300 text-sm">12 Pontos</span>
+                <span id="pts12" class="text-xl font-black text-amber-600 dark:text-amber-400">0</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800">
+                <span class="font-semibold text-slate-600 dark:text-slate-300 text-sm">11 Pontos</span>
+                <span id="pts11" class="text-lg font-bold">0</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800">
+                <span class="font-semibold text-slate-600 dark:text-slate-300 text-sm">10 Pontos</span>
+                <span id="pts10" class="text-lg font-bold">0</span>
+              </div>
+            </div>
+            <div id="confMelhorCartao" class="text-xs text-center text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-slate-800">
+              Marque os 14 resultados para ver a conferência completa.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ==================== ABA 5: PALPITES DO GRUPO (WHATSAPP) ==================== -->
+    <section id="aba5" class="tab-section hidden space-y-5">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-md border border-slate-200 dark:border-slate-800">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+              👥 Palpites do Grupo (WhatsApp) & Enquete da Rodada
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Cada participante adiciona o seu palpite (seco na coluna 1, X ou 2). Tudo fica salvo localmente para gerar a enquete do grupo e montar o melhor jogo automaticamente na Aba 2.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <button onclick="copiarResumoEnqueteWhatsApp()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow transition flex items-center gap-1.5">
+              📲 Copiar Enquete p/ WhatsApp
+            </button>
+            <button onclick="aplicarMelhorJogoDoGrupo()" class="px-3.5 py-2 rounded-xl bg-[#0f2b5b] hover:bg-[#163d80] text-white font-bold shadow transition flex items-center gap-1.5">
+              🏆 Montar Melhor Jogo na Aba 2
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Formulário de envio de palpite -->
+        <div class="lg:col-span-6 bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white px-4 py-3 flex items-center justify-between">
+            <span class="font-extrabold text-sm">➕ Registrar Palpite de Participante</span>
+            <span id="grupoTotalBadge" class="bg-white/20 px-2.5 py-0.5 rounded-full text-xs font-bold">0 palpites</span>
+          </div>
+          <div class="p-4 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              <div class="sm:col-span-2">
+                <label class="font-bold text-slate-600 dark:text-slate-300">Nome do Participante</label>
+                <input id="gpNomeInput" type="text" placeholder="Ex: Jean, Vando, Luan..." class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold outline-none" />
+              </div>
+              <div class="flex items-end">
+                <button onclick="limparFormularioGrupo()" class="w-full py-2 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 font-bold text-xs transition">
+                  🧹 Limpar
+                </button>
+              </div>
+            </div>
+
+            <!-- Colagem rápida do WhatsApp -->
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+              <label class="text-[11px] font-extrabold text-slate-600 dark:text-slate-300 block">
+                ⚡ Ou cole o palpite direto do WhatsApp (14 sinais: 1, X ou 2):
+              </label>
+              <div class="flex gap-2">
+                <input id="gpTextoRapido" type="text" placeholder="Ex: 1 X 2 1 1 X 1 1 2 1 1 1 X X" class="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-mono outline-none" />
+                <button onclick="importarPalpiteTextoRapido()" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition">
+                  Preencher
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+              <table class="w-full text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 dark:bg-slate-800 text-[10px] uppercase text-slate-600 dark:text-slate-300">
+                    <th class="py-2 px-2 text-center w-8">JG</th>
+                    <th class="py-2 px-2 text-right">Mandante</th>
+                    <th class="py-2 px-1 text-center w-10">1</th>
+                    <th class="py-2 px-1 text-center w-10">X</th>
+                    <th class="py-2 px-1 text-center w-10">2</th>
+                    <th class="py-2 px-2 text-left">Visitante</th>
+                    <th class="py-2 px-1 text-center w-14">Tipo</th>
+                  </tr>
+                </thead>
+                <tbody id="gpFormBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+
+            <div id="gpFormResumo" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700"></div>
+
+            <button onclick="salvarPalpiteParticipante()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow transition">
+              💾 Salvar Palpite do Participante
+            </button>
+          </div>
+        </div>
+
+        <!-- Enquete consolidada e lista de participantes -->
+        <div class="lg:col-span-6 space-y-4">
+          <!-- Tabela de Enquete do Grupo -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="bg-[#0f2b5b] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <span class="font-extrabold text-sm">📊 Enquete Consolidada do Grupo</span>
+              <div class="flex items-center gap-2 text-[11px]">
+                <label class="text-blue-200 font-semibold">Regra Duplo:</label>
+                <select id="gpRegraDuplo" onchange="renderGrupo()" class="rounded bg-white/15 text-white px-2 py-0.5 font-bold outline-none">
+                  <option value="25" class="text-slate-900">2º ≥ 25%</option>
+                  <option value="30" class="text-slate-900">2º ≥ 30%</option>
+                  <option value="35" class="text-slate-900">2º ≥ 35%</option>
+                </select>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 dark:bg-slate-800 text-[10px] uppercase text-slate-600 dark:text-slate-300">
+                    <th class="py-2 px-2 text-center w-8">JG</th>
+                    <th class="py-2 px-2 text-left">Confronto</th>
+                    <th class="py-2 px-1 text-center w-14">1</th>
+                    <th class="py-2 px-1 text-center w-14">X</th>
+                    <th class="py-2 px-1 text-center w-14">2</th>
+                    <th class="py-2 px-2 text-center w-16">Sug.</th>
+                  </tr>
+                </thead>
+                <tbody id="gpEnqueteBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Lista de participantes salvos -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-md border border-slate-200 dark:border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold">📋 Participantes Salvos</h3>
+              <div class="flex gap-2">
+                <button onclick="exportarPalpitesGrupoJson()" class="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline">Exportar JSON</button>
+                <label class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
+                  Importar JSON
+                  <input type="file" accept=".json,application/json" onchange="importarPalpitesGrupoJson(event)" class="hidden" />
+                </label>
+                <button onclick="limparTodosPalpitesGrupo()" class="text-[11px] font-bold text-red-500 hover:underline">Limpar tudo</button>
+              </div>
+            </div>
+            <div id="gpParticipantesList" class="space-y-2 max-h-64 overflow-y-auto pr-1 text-xs">
+              <div class="text-center py-6 text-slate-400">Nenhum palpite salvo ainda.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Editar Grade -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="bg-[#0f2b5b] text-white px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">✏️ Atualizar Grade / Novo Concurso da Loteca</h3>
+          <p class="text-[11px] text-blue-200">Edite ou cole os dados no formato abaixo. Tudo é salvo automaticamente no seu navegador (localStorage).</p>
+        </div>
+        <button onclick="closeEditModal()" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div>
+            <label class="font-bold text-slate-600 dark:text-slate-300">Número do Concurso</label>
+            <input id="modalConcurso" type="text" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold outline-none" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 dark:text-slate-300">Prêmio Estimado</label>
+            <input id="modalPremio" type="text" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold outline-none" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 dark:text-slate-300">Prazo de Registro</label>
+            <input id="modalPrazo" type="text" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold outline-none" />
+          </div>
+        </div>
+        <div class="text-xs">
+          <div class="flex items-center justify-between mb-1">
+            <label class="font-bold text-slate-600 dark:text-slate-300">Dados dos 14 Jogos (JSON editável):</label>
+            <div class="flex items-center gap-3">
+              <button onclick="exportarJsonGrade()" class="text-blue-600 dark:text-blue-400 hover:underline font-bold">Exportar JSON</button>
+              <label class="text-emerald-600 dark:text-emerald-400 hover:underline font-bold cursor-pointer">
+                Importar JSON
+                <input type="file" accept=".json,application/json" onchange="importarJsonGrade(event)" class="hidden" />
+              </label>
+              <button onclick="restaurarPadrao1290()" class="text-amber-600 dark:text-amber-400 hover:underline font-bold">Restaurar 1290 FS</button>
+            </div>
+          </div>
+          <textarea id="modalJsonArea" rows="14" class="w-full font-mono text-[11px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 outline-none focus:border-amber-500"></textarea>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-2">
+        <button onclick="closeEditModal()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold">Cancelar</button>
+        <button onclick="salvarGradeModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow">💾 Salvar Nova Grade</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="max-w-7xl mx-auto px-4 py-6 text-center text-[11px] text-slate-500 dark:text-slate-400 no-print">
+    <p><strong>Loteca PRO</strong> — Ferramenta estatística e de desdobramento econômico. Nenhuma análise garante prêmios. Loterias são proibidas para menores de 18 anos. Jogue com responsabilidade.</p>
+  </footer>
+
+  <script>
+    const DEFAULT_META = {
+      concurso: '1290 FS',
+      premio: 'R$ 3.500.000,00',
+      prazo: 'Sáb. 19/12 até 15h45'
+    };
+
+    const DEFAULT_GAMES = [
+      { jg: 1,  mandante: 'Barcelona',    visitante: 'R. Sociedad', comp: 'LA LIGA 17ªR',  horario: 'SÁB. 17H',    enq: [85, 12, 3],  odds: [1.15, 9.80, 15.76], casaPos: '1º-48P',  casaSeq: 'D-V-V-V-V', casaApr: 88, foraPos: '6º-25P',  foraSeq: 'V-V-D-D-D', foraApr: 37 },
+      { jg: 2,  mandante: 'Roma',         visitante: 'Juventus',    comp: 'ITALIA 16ªR',   horario: 'SÁB. 16:45H', enq: [55, 35, 10], odds: [2.03, 3.65, 3.77],  casaPos: '4º-33P',  casaSeq: 'E-V-V-V-V', casaApr: 90, foraPos: '7º-24P',  foraSeq: 'E-V-D-E-D', foraApr: 38 },
+      { jg: 3,  mandante: 'Fiorentina',   visitante: 'Bologna',     comp: 'ITALIA 16ªR',   horario: 'DOM. 8:30H',  enq: [28, 35, 37], odds: [2.26, 3.40, 3.39],  casaPos: '16º-12P', casaSeq: 'E-D-E-E-V', casaApr: 29, foraPos: '8º-22P',  foraSeq: 'V-V-V-E-D', foraApr: 54 },
+      { jg: 4,  mandante: 'R. Vallecano', visitante: 'Malaga',      comp: 'LA LIGA 17ªR',  horario: 'DOM. 10H',    enq: [67, 27, 6],  odds: [1.59, 4.46, 5.54],  casaPos: '14º-18P', casaSeq: 'D-V-D-V-D', casaApr: 54, foraPos: '20º-5P',  foraSeq: 'D-E-D-D-D', foraApr: 8  },
+      { jg: 5,  mandante: 'Brighton',     visitante: 'Ipswich',     comp: 'PREMIER 16ªR',  horario: 'DOM. 11H',    enq: [82, 14, 4],  odds: [1.32, 5.78, 9.48],  casaPos: '3º-27P',  casaSeq: 'V-V-V-D-V', casaApr: 76, foraPos: '18º-12P', foraSeq: 'D-E-D-D-D', foraApr: 17 },
+      { jg: 6,  mandante: 'Nottingham',   visitante: 'Everton',     comp: 'PREMIER 16ªR',  horario: 'DOM. 11H',    enq: [34, 50, 16], odds: [2.17, 3.38, 3.65],  casaPos: '14º-15P', casaSeq: 'D-D-V-V-E', casaApr: 38, foraPos: '13º-18P', foraSeq: 'D-V-D-D-D', foraApr: 25 },
+      { jg: 7,  mandante: 'Sunderland',   visitante: 'C. Palace',   comp: 'PREMIER 16ªR',  horario: 'DOM. 11H',    enq: [47, 37, 16], odds: [2.37, 3.39, 3.19],  casaPos: '17º-13P', casaSeq: 'D-E-V-D-E', casaApr: 38, foraPos: '20º-11P', foraSeq: 'D-D-D-D-E', foraApr: 21 },
+      { jg: 8,  mandante: 'Torino',       visitante: 'Cagliari',    comp: 'ITALIA 16ªR',   horario: 'DOM. 11H',    enq: [53, 38, 9],  odds: [2.02, 3.27, 4.36],  casaPos: '13º-16P', casaSeq: 'V-V-D-E-D', casaApr: 35, foraPos: '12º-17P', foraSeq: 'D-D-D-D-D', foraApr: 37 },
+      { jg: 9,  mandante: 'Celta',        visitante: 'Atl. Madrid', comp: 'LA LIGA 17ªR',  horario: 'DOM. 12:15H', enq: [15, 18, 67], odds: [3.72, 3.45, 2.12],  casaPos: '16º-14P', casaSeq: 'V-V-E-E-D', casaApr: 37, foraPos: '3º-35P',  foraSeq: 'V-V-V-V-D', foraApr: 78 },
+      { jg: 10, mandante: 'Arsenal',      visitante: 'M. United',   comp: 'PREMIER 16ªR',  horario: 'DOM. 13:30H', enq: [81, 14, 5],  odds: [1.39, 5.68, 7.08],  casaPos: '1º-34P',  casaSeq: 'V-V-V-E-V', casaApr: 90, foraPos: '19º-11P', foraSeq: 'E-D-D-D-D', foraApr: 12 },
+      { jg: 11, mandante: 'Genoa',        visitante: 'Udinese',     comp: 'ITALIA 16ªR',   horario: 'DOM. 14H',    enq: [67, 26, 7],  odds: [2.33, 3.07, 3.61],  casaPos: '11º-17P', casaSeq: 'V-V-V-D-E', casaApr: 46, foraPos: '20º-9P',  foraSeq: 'D-E-D-E-D', foraApr: 24 },
+      { jg: 12, mandante: 'Atalanta',     visitante: 'Napoli',      comp: 'ITALIA 16ªR',   horario: 'DOM. 16:45H', enq: [43, 43, 14], odds: [2.55, 3.98, 2.59],  casaPos: '9º-22P',  casaSeq: 'V-E-D-E-V', casaApr: 58, foraPos: '10º-20P', foraSeq: 'E-D-V-D-E', foraApr: 38 },
+      { jg: 13, mandante: 'Chelsea',      visitante: 'A. Villa',    comp: 'PREMIER 16ªR',  horario: 'SEG. 17H',    enq: [62, 29, 9],  odds: [2.10, 3.86, 3.37],  casaPos: '8º-23P',  casaSeq: 'E-V-V-D-E', casaApr: 67, foraPos: '9º-22P',  foraSeq: 'V-V-E-E-V', foraApr: 57 },
+      { jg: 14, mandante: 'Ath. Bilbao',  visitante: 'Betis',       comp: 'LA LIGA 17ªR',  horario: 'SEG. 17H',    enq: [29, 37, 34], odds: [1.96, 3.92, 3.76],  casaPos: '7º-24P',  casaSeq: 'E-V-V-D-E', casaApr: 50, foraPos: '4º-31P',  foraSeq: 'E-E-V-E-V', foraApr: 62 }
+    ];
+
+    let meta = { ...DEFAULT_META };
+    let games = JSON.parse(JSON.stringify(DEFAULT_GAMES));
+    let volante = [
+      ['1'], ['1', 'X'], ['1', '2'], ['1'], ['1'], ['1', 'X'], ['1', 'X', '2'],
+      ['1'], ['2'], ['1'], ['1', '2'], ['1'], ['1', 'X'], ['X']
+    ];
+    let cartoesGerados = [];
+    let resultadosOficiais = Array(14).fill(null);
+    let placares = Array.from({ length: 14 }, () => ({ c: null, f: null, status: '' }));
+    let maxBudget = 300;
+    let lastCustoReduzido = 0;
+    let liveTimer = null;
+    let apiAutoTimer = null;
+    let apiConsultaEmAndamento = false;
+    let apiUltimoErroPlano = null;
+    let recognition = null;
+    let isListening = false;
+
+    const STORAGE_KEY = 'loteca_pro_state_v1';
+    const API_KEY_STORAGE = 'loteca_pro_api_football_cfg';
+    const ARCHIVE_STORAGE = 'loteca_pro_contests_archive_v1';
+    const GRUPO_STORAGE = 'loteca_pro_grupo_palpites_v1';
+    let palpitesGrupo = [];
+    let gpFormPicks = Array(14).fill(null);
+    let concursosArquivados = [];
+    let concursoEmConsulta = 'atual';
+
+    window.addEventListener('DOMContentLoaded', () => {
+      carregarLocalStorage();
+      carregarConfigApi();
+      aplicarTemaSalvo();
+      renderizarTudo();
+    });
+
+    function carregarLocalStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (data.meta) meta = data.meta;
+          if (Array.isArray(data.games) && data.games.length === 14) games = data.games;
+          if (Array.isArray(data.volante) && data.volante.length === 14) volante = data.volante;
+          if (Array.isArray(data.placares) && data.placares.length === 14) placares = data.placares.map(p => ({ c: p.c ?? null, f: p.f ?? null, status: p.status || '' }));
+          if (Array.isArray(data.resultadosOficiais) && data.resultadosOficiais.length === 14) resultadosOficiais = data.resultadosOficiais;
+          try { concursosArquivados = JSON.parse(localStorage.getItem(ARCHIVE_STORAGE) || '[]'); } catch (_) { concursosArquivados = []; }
+          try { palpitesGrupo = JSON.parse(localStorage.getItem(GRUPO_STORAGE) || '[]'); } catch (_) { palpitesGrupo = []; }
+        }
+      } catch (e) {}
+    }
+
+    function salvarLocalStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ meta, games, volante, placares, resultadosOficiais }));
+        localStorage.setItem(ARCHIVE_STORAGE, JSON.stringify(concursosArquivados.slice(0, 2)));
+        localStorage.setItem(GRUPO_STORAGE, JSON.stringify(palpitesGrupo));
+      } catch (e) {}
+    }
+
+    // ---------- CONFIG API: DADOS FUTEBOL (PRINCIPAL) + API-FOOTBALL (RESERVA) ----------
+    const DF_BASE_URL = 'https://api.dadosfutebol.com.br/v1';
+
+    function dataLocalISO(data = new Date()) {
+      const y = data.getFullYear();
+      const m = String(data.getMonth() + 1).padStart(2, '0');
+      const d = String(data.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function deslocarDataISO(iso, dias) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + dias);
+      return dataLocalISO(dt);
+    }
+
+    function toggleApiPanel() {
+      document.getElementById('apiConfigPanel').classList.toggle('hidden');
+      atualizarSeletorHistorico();
+    }
+
+    function atualizarSeletorHistorico() {
+      const sel = document.getElementById('selectConcursoHistorico');
+      if (!sel) return;
+      if (!Array.isArray(concursosArquivados) || concursosArquivados.length === 0) {
+        sel.classList.add('hidden');
+        return;
+      }
+      sel.classList.remove('hidden');
+      sel.innerHTML = `<option value="atual">Atual: ${meta.concurso}</option>` +
+        concursosArquivados.map((c, i) => `<option value="arq-${i}">Anterior: ${c.meta?.concurso || 'Concurso'}</option>`).join('');
+      sel.value = concursoEmConsulta;
+    }
+
+    function trocarVisualizacaoConcurso(valor) {
+      concursoEmConsulta = valor;
+      if (valor === 'atual') {
+        renderConferidor();
+        return;
+      }
+      const idx = parseInt(valor.replace('arq-', ''), 10);
+      const arq = concursosArquivados[idx];
+      if (!arq) return;
+      const tbody = document.getElementById('conferidorBody');
+      tbody.innerHTML = arq.games.map((g, i) => {
+        const res = arq.resultadosOficiais?.[i] || null;
+        const pl = arq.placares?.[i] || { c: null, f: null, status: 'ARQ' };
+        const cls = (c) => res === c
+          ? 'bg-emerald-600 text-white border-emerald-700 font-black shadow'
+          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700 font-bold';
+        return `
+          <tr class="opacity-90">
+            <td class="py-2 px-2 text-center font-black">${g.jg}</td>
+            <td class="py-2 px-2 text-right font-bold text-xs">${g.mandante}</td>
+            <td class="py-1.5 px-1 text-center">
+              <div class="inline-flex flex-col items-center gap-0.5">
+                <div class="inline-flex items-center gap-1">
+                  <span class="w-9 h-7 inline-flex items-center justify-center rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-black text-xs">${pl.c ?? '-'}</span>
+                  <span class="font-bold text-slate-400">x</span>
+                  <span class="w-9 h-7 inline-flex items-center justify-center rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-black text-xs">${pl.f ?? '-'}</span>
+                </div>
+                <span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-slate-700 text-amber-300">ARQUIVADO</span>
+              </div>
+            </td>
+            <td class="py-2 px-2 text-left font-bold text-xs">${g.visitante}</td>
+            <td class="py-1.5 px-0.5 text-center"><span class="inline-flex items-center justify-center w-8 h-7 rounded-lg border text-xs ${cls('1')}">1</span></td>
+            <td class="py-1.5 px-0.5 text-center"><span class="inline-flex items-center justify-center w-8 h-7 rounded-lg border text-xs ${cls('X')}">X</span></td>
+            <td class="py-1.5 px-0.5 text-center"><span class="inline-flex items-center justify-center w-8 h-7 rounded-lg border text-xs ${cls('2')}">2</span></td>
+          </tr>`;
+      }).join('');
+      showToast(`Visualizando resultados preservados do concurso ${arq.meta?.concurso || ''}.`, 'info');
+    }
+
+    function carregarConfigApi() {
+      try {
+        const cfg = JSON.parse(localStorage.getItem(API_KEY_STORAGE) || '{}');
+        const hoje = dataLocalISO();
+        const dfKeyEl = document.getElementById('dfKeyInput');
+        const dfProxyEl = document.getElementById('dfProxyInput');
+        if (dfKeyEl) dfKeyEl.value = cfg.dfKey || '';
+        if (dfProxyEl) dfProxyEl.value = cfg.dfProxy || '';
+        document.getElementById('apiKeyInput').value = cfg.key || '';
+        document.getElementById('apiDateInput').value = cfg.date || hoje;
+        document.getElementById('apiEndDateInput').value = cfg.endDate || deslocarDataISO(cfg.date || hoje, 1);
+        document.getElementById('apiIntervalInput').value = String(cfg.interval ?? 120);
+        if ((cfg.dfKey || cfg.dfProxy || cfg.key) && cfg.interval > 0) iniciarAutoApi(cfg.interval);
+      } catch (e) {
+        const hoje = dataLocalISO();
+        document.getElementById('apiDateInput').value = hoje;
+        document.getElementById('apiEndDateInput').value = deslocarDataISO(hoje, 1);
+      }
+      atualizarSeletorHistorico();
+    }
+
+    function salvarConfigApi() {
+      const dfKey = (document.getElementById('dfKeyInput')?.value || '').trim();
+      const dfProxy = (document.getElementById('dfProxyInput')?.value || '').trim();
+      const key = document.getElementById('apiKeyInput').value.trim();
+      const date = document.getElementById('apiDateInput').value || dataLocalISO();
+      const endDate = document.getElementById('apiEndDateInput').value || deslocarDataISO(date, 1);
+      const interval = parseInt(document.getElementById('apiIntervalInput').value, 10) || 0;
+
+      if (endDate < date) {
+        showToast('A data final não pode ser anterior à data inicial.', 'warn');
+        return;
+      }
+      try { localStorage.setItem(API_KEY_STORAGE, JSON.stringify({ dfKey, dfProxy, key, date, endDate, interval })); } catch (e) {}
+      if (apiAutoTimer) { clearInterval(apiAutoTimer); apiAutoTimer = null; }
+      if ((dfKey || dfProxy || key) && interval > 0) iniciarAutoApi(interval);
+      if (!dfKey && !dfProxy && !key) {
+        showToast('Informe a chave da Dados Futebol (ou proxy) ou da API-Football reserva.', 'warn');
+        return;
+      }
+      buscarPlacaresReais();
+    }
+
+    function iniciarAutoApi(seg) {
+      if (apiAutoTimer) clearInterval(apiAutoTimer);
+      apiAutoTimer = setInterval(() => buscarPlacaresReais(true), seg * 1000);
+    }
+
+    function normalizarNome(str) {
+      let nome = (str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const aliases = [
+        [/\br\.?\s*sociedad\b/g, 'real sociedad'],
+        [/\br\.?\s*vallecano\b/g, 'rayo vallecano'],
+        [/\batl\.?\s*madrid\b/g, 'atletico madrid'],
+        [/\bath\.?\s*bilbao\b/g, 'athletic bilbao'],
+        [/\bm\.?\s*united\b/g, 'manchester united'],
+        [/\ba\.?\s*villa\b/g, 'aston villa'],
+        [/\bc\.?\s*palace\b/g, 'crystal palace']
+      ];
+      aliases.forEach(([pattern, replacement]) => { nome = nome.replace(pattern, replacement); });
+      return nome.replace(/\b(fc|cf|ac|as|sc|rc|club|football|futebol|de|da|do|the)\b/g, ' ')
+        .replace(/[^a-z0-9]/g, '');
+    }
+
+    function pontuarNomeEquipe(nomeGrade, nomeApi) {
+      const a = normalizarNome(nomeGrade);
+      const b = normalizarNome(nomeApi);
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+      if (a.length >= 4 && (a.includes(b) || b.includes(a))) return 0.88;
+
+      const tokensA = (nomeGrade || '').toLowerCase().normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/)
+        .filter(t => t.length >= 3 && !['fc','cf','ac','sc','real','club','the'].includes(t));
+      const tokensB = (nomeApi || '').toLowerCase().normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/)
+        .filter(t => t.length >= 3 && !['fc','cf','ac','sc','real','club','the'].includes(t));
+      if (!tokensA.length || !tokensB.length) return 0;
+      const comuns = tokensA.filter(t => tokensB.some(u => u === t || (t.length >= 5 && u.length >= 5 && (t.startsWith(u) || u.startsWith(t)))));
+      return comuns.length / Math.max(tokensA.length, tokensB.length);
+    }
+
+    function encontrarPartidaDaGrade(g, fixtures) {
+      let melhor = null;
+      let melhorNota = 0;
+      for (const f of fixtures) {
+        const casa = pontuarNomeEquipe(g.mandante, f.teams?.home?.name || f.home_team || f.mandante);
+        const fora = pontuarNomeEquipe(g.visitante, f.teams?.away?.name || f.away_team || f.visitante);
+        const nota = Math.min(casa, fora);
+        if (casa >= 0.66 && fora >= 0.66 && nota > melhorNota) {
+          melhor = f;
+          melhorNota = nota;
+        }
+      }
+      return melhor;
+    }
+
+    function traduzirStatusFixture(st, elapsed) {
+      const s = String(st || '').toUpperCase();
+      if (['FT', 'AET', 'PEN', 'FINISHED', 'ENCERRADO', 'FINALIZADO'].includes(s)) return 'ENC';
+      if (['HT', 'INT', 'INTERVALO', 'HALF_TIME'].includes(s)) return 'INT';
+      if (['NS', 'TBD', 'SCHEDULED', 'AGENDADO'].includes(s)) return 'AGEND.';
+      if (s === '1H') return elapsed ? `${elapsed}' 1T` : '1º TEMPO';
+      if (s === '2H') return elapsed ? `${elapsed}' 2T` : '2º TEMPO';
+      if (['ET', 'PRORROGACAO'].includes(s)) return 'PRORROG.';
+      if (['P', 'PENALTIS'].includes(s)) return 'PÊNALTIS';
+      if (['LIVE', 'IN_PLAY', 'AO VIVO'].includes(s)) return elapsed ? `${elapsed}'` : 'AO VIVO';
+      if (['PST', 'ADIADO'].includes(s)) return 'ADIADO';
+      if (['CANC', 'CANCELADO'].includes(s)) return 'CANCEL.';
+      if (['ABD', 'SUSPENSO'].includes(s)) return 'SUSPENSO';
+      return s || 'SEM STATUS';
+    }
+
+    function normalizarPartidaGenerica(f) {
+      // Suporta formato API-Football e formatos comuns da Dados Futebol / proxy próprio
+      const homeName = f.teams?.home?.name || f.home?.name || f.home_team?.name || f.home_team || f.mandante?.nome || f.mandante || '';
+      const awayName = f.teams?.away?.name || f.away?.name || f.away_team?.name || f.away_team || f.visitante?.nome || f.visitante || '';
+      const gh = f.goals?.home ?? f.score?.home ?? f.home_score ?? f.placar_mandante ?? null;
+      const ga = f.goals?.away ?? f.score?.away ?? f.away_score ?? f.placar_visitante ?? null;
+      const st = f.fixture?.status?.short || f.status?.short || f.status || '';
+      const elapsed = f.fixture?.status?.elapsed ?? f.status?.elapsed ?? f.minute ?? f.minuto ?? null;
+      return {
+        teams: { home: { name: homeName }, away: { name: awayName } },
+        goals: { home: gh === '' || gh === undefined ? null : Number(gh), away: ga === '' || ga === undefined ? null : Number(ga) },
+        fixture: { status: { short: String(st), elapsed } }
+      };
+    }
+
+    async function consultarDadosFutebol(dfKey, dfProxy) {
+      const headers = {};
+      if (dfKey && !dfProxy) headers['Authorization'] = `Bearer ${dfKey}`;
+      const endpoint = dfProxy
+        ? `${dfProxy}`
+        : `${DF_BASE_URL}/matches/live`;
+      const res = await fetch(endpoint, { headers });
+      let json = {};
+      try { json = await res.json(); } catch (_) { throw new Error(`Resposta inválida da Dados Futebol (HTTP ${res.status}).`); }
+      if (!res.ok) {
+        const erro = new Error(json?.message || json?.error || `HTTP ${res.status}`);
+        erro.isRateLimit = res.status === 429;
+        throw erro;
+      }
+      const rawList = Array.isArray(json) ? json : (json.response || json.data || json.matches || json.jogos || []);
+      return rawList.map(normalizarPartidaGenerica);
+    }
+
+    function aplicarFixturesNaGrade(fixtures, fonteNome) {
+      let atualizados = 0, finais = 0, aoVivo = 0;
+      const naoEncontrados = [];
+      games.forEach((g, idx) => {
+        // Preserva resultados já confirmados como ENC no concurso atual
+        if (placares[idx]?.status === 'ENC' && resultadosOficiais[idx] !== null) {
+          finais++;
+          atualizados++;
+          return;
+        }
+        const match = encontrarPartidaDaGrade(g, fixtures);
+        if (!match) { naoEncontrados.push(`${g.jg}. ${g.mandante} x ${g.visitante}`); return; }
+        const gh = match.goals?.home, ga = match.goals?.away;
+        const st = match.fixture?.status?.short || '';
+        const elapsed = match.fixture?.status?.elapsed;
+        const statusTraduzido = traduzirStatusFixture(st, elapsed);
+        const finalizado = statusTraduzido === 'ENC';
+        const temPlacar = Number.isInteger(gh) && Number.isInteger(ga);
+
+        placares[idx] = {
+          c: temPlacar ? gh : placares[idx]?.c ?? null,
+          f: temPlacar ? ga : placares[idx]?.f ?? null,
+          status: statusTraduzido
+        };
+
+        if (finalizado && temPlacar) {
+          resultadosOficiais[idx] = gh > ga ? '1' : gh < ga ? '2' : 'X';
+          finais++;
+        } else if (statusTraduzido !== 'AGEND.' && statusTraduzido !== 'SEM STATUS') {
+          aoVivo++;
+          // Placar parcial fica separado do resultado oficial!
+        }
+        atualizados++;
+      });
+      return { atualizados, finais, aoVivo, naoEncontrados, fonteNome };
+    }
+
+    async function buscarPlacaresReais(silencioso = false) {
+      if (apiConsultaEmAndamento) return;
+      apiConsultaEmAndamento = true;
+
+      // Volta para a visualização do concurso atual ao atualizar placares
+      if (concursoEmConsulta !== 'atual') {
+        concursoEmConsulta = 'atual';
+        const sel = document.getElementById('selectConcursoHistorico');
+        if (sel) sel.value = 'atual';
+      }
+
+      let cfg = {};
+      try { cfg = JSON.parse(localStorage.getItem(API_KEY_STORAGE) || '{}'); } catch (e) {}
+      const dfKey = (cfg.dfKey || document.getElementById('dfKeyInput')?.value || '').trim();
+      const dfProxy = (cfg.dfProxy || document.getElementById('dfProxyInput')?.value || '').trim();
+      const key = (cfg.key || document.getElementById('apiKeyInput').value || '').trim();
+      const date = cfg.date || document.getElementById('apiDateInput').value || dataLocalISO();
+      const endDate = cfg.endDate || document.getElementById('apiEndDateInput').value || deslocarDataISO(date, 1);
+
+      if (!dfKey && !dfProxy && !key) {
+        apiConsultaEmAndamento = false;
+        if (!silencioso) {
+          document.getElementById('apiConfigPanel').classList.remove('hidden');
+          showToast('Configure a Dados Futebol (ou proxy) ou a chave reserva API-Football.', 'warn');
+        }
+        return;
+      }
+
+      const btn = document.getElementById('btnBuscarReal');
+      btn.textContent = '⏳ Buscando...'; btn.disabled = true;
+
+      let resumoFinal = null;
+      let erros = [];
+
+      try {
+        // 1) Tenta Dados Futebol como fonte PRINCIPAL (proxy seguro ou chave direta)
+        if (dfKey || dfProxy) {
+          try {
+            const dfFixtures = await consultarDadosFutebol(dfKey, dfProxy);
+            const rDf = aplicarFixturesNaGrade(dfFixtures, dfProxy ? 'Dados Futebol (Proxy)' : 'Dados Futebol');
+            if (rDf.atualizados > 0) resumoFinal = rDf;
+            else erros.push('Dados Futebol: nenhum jogo ao vivo da grade localizado.');
+          } catch (eDf) {
+            erros.push(`Dados Futebol: ${eDf.message}`);
+            if (eDf.isRateLimit && apiAutoTimer) {
+              clearInterval(apiAutoTimer);
+              apiAutoTimer = null;
+            }
+          }
+        }
+
+        // 2) Se ainda não completou ou falhou, usa API-Football como RESERVA
+        if ((!resumoFinal || resumoFinal.atualizados < 14) && key) {
+          try {
+            const hoje = dataLocalISO();
+            const inicioPermitido = deslocarDataISO(hoje, -1);
+            const fimPermitido = deslocarDataISO(hoje, 1);
+            const inicioConsulta = date > inicioPermitido ? date : inicioPermitido;
+            const fimConsulta = endDate < fimPermitido ? endDate : fimPermitido;
+            if (inicioConsulta <= fimConsulta) {
+              const datas = [];
+              for (let d = inicioConsulta; d <= fimConsulta; d = deslocarDataISO(d, 1)) datas.push(d);
+              const fixturesMap = new Map();
+              for (const dia of datas) {
+                const url = `https://v3.football.api-sports.io/fixtures?date=${encodeURIComponent(dia)}&timezone=America%2FSao_Paulo`;
+                const res = await fetch(url, { headers: { 'x-apisports-key': key } });
+                let json;
+                try { json = await res.json(); } catch (_) { throw new Error(`HTTP ${res.status}`); }
+                if (!res.ok || (json.errors && Object.keys(json.errors).length)) {
+                  const detalhe = json.errors ? JSON.stringify(json.errors) : `HTTP ${res.status}`;
+                  const erro = new Error(detalhe);
+                  erro.apiPayload = json;
+                  throw erro;
+                }
+                (Array.isArray(json.response) ? json.response : []).forEach(f => {
+                  if (f?.fixture?.id != null) fixturesMap.set(f.fixture.id, f);
+                });
+              }
+              const rAf = aplicarFixturesNaGrade([...fixturesMap.values()], resumoFinal ? 'Dados Futebol + API-Football' : 'API-Football (Reserva)');
+              resumoFinal = rAf;
+            }
+          } catch (eAf) {
+            const msgAf = String(eAf.message || eAf);
+            erros.push(`API-Football: ${msgAf}`);
+            if (/Free plans do not have access|rateLimit|requests/i.test(msgAf) && apiAutoTimer) {
+              clearInterval(apiAutoTimer);
+              apiAutoTimer = null;
+            }
+          }
+        }
+
+        salvarLocalStorage();
+        renderConferidor();
+        const hora = new Date().toLocaleTimeString('pt-BR');
+
+        if (resumoFinal) {
+          const texto = `Atualizado ${hora} | Fonte: ${resumoFinal.fonteNome} | ${resumoFinal.atualizados}/14 jogos • ${resumoFinal.aoVivo} ao vivo • ${resumoFinal.finais} finalizados (confirmados preservados).`;
+          document.getElementById('apiLastUpdate').textContent = texto;
+          if (!silencioso) showToast(`Consulta concluída via ${resumoFinal.fonteNome}: ${resumoFinal.atualizados}/14 jogos.`, 'success');
+        } else {
+          const msgErro = erros.join(' | ') || 'Nenhum jogo localizado.';
+          document.getElementById('apiLastUpdate').textContent = `Atualizado ${hora} | ${msgErro}`;
+          if (!silencioso) showToast(msgErro.slice(0, 140), 'warn');
+        }
+      } finally {
+        apiConsultaEmAndamento = false;
+        btn.textContent = '🔴 Buscar Placar Real'; btn.disabled = false;
+      }
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+      const isDark = html.classList.contains('dark');
+      try { localStorage.setItem('loteca_pro_theme', isDark ? 'dark' : 'light'); } catch (e) {}
+      document.querySelectorAll('.theme-icon').forEach(el => el.textContent = isDark ? '☀️' : '🌙');
+    }
+
+    function aplicarTemaSalvo() {
+      let saved = null;
+      try { saved = localStorage.getItem('loteca_pro_theme'); } catch (e) {}
+      const isDark = saved ? saved === 'dark' : true;
+      document.documentElement.classList.toggle('dark', isDark);
+      document.querySelectorAll('.theme-icon').forEach(el => el.textContent = isDark ? '☀️' : '🌙');
+    }
+
+    function switchTab(id) {
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('tab-active');
+        b.classList.add('text-blue-200');
+      });
+      const activeBtn = document.getElementById('btn-' + id);
+      activeBtn.classList.add('tab-active');
+      activeBtn.classList.remove('text-blue-200');
+      if (id === 'aba4') atualizarConferencia();
+      if (id === 'aba5') renderGrupo();
+    }
+
+    function showToast(msg, type = 'success') {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.className = 'fixed bottom-5 right-5 z-50 max-w-sm rounded-xl px-4 py-3 text-sm font-semibold shadow-2xl border transition-all duration-300';
+      if (type === 'success') toast.classList.add('bg-emerald-600', 'text-white', 'border-emerald-400');
+      else if (type === 'warn') toast.classList.add('bg-amber-400', 'text-slate-950', 'border-amber-300');
+      else toast.classList.add('bg-red-600', 'text-white', 'border-red-400');
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 3200);
+    }
+
+    function renderizarTudo() {
+      document.getElementById('headerConcurso').value = meta.concurso;
+      document.getElementById('headerPremio').value = meta.premio;
+      document.getElementById('headerPrazo').value = meta.prazo;
+      document.getElementById('aba1TitleConcurso').textContent = meta.concurso;
+      document.getElementById('volanteConcursoBadge').textContent = meta.concurso;
+      renderEnqueteTable();
+      renderBolsaPanel();
+      renderRaioXTable();
+      renderVolante();
+      renderConferidor();
+      renderGrupo();
+    }
+
+    function saveMetaFromHeader() {
+      meta.concurso = document.getElementById('headerConcurso').value.trim() || '1290 FS';
+      meta.premio = document.getElementById('headerPremio').value.trim() || 'R$ 3.500.000,00';
+      meta.prazo = document.getElementById('headerPrazo').value.trim() || '';
+      document.getElementById('aba1TitleConcurso').textContent = meta.concurso;
+      document.getElementById('volanteConcursoBadge').textContent = meta.concurso;
+      salvarLocalStorage();
+      showToast('Cabeçalho do concurso atualizado!');
+    }
+
+    function getEnqueteStyle(pct) {
+      if (pct >= 80) return { cls: 'bg-emerald-800 text-white font-black', icon: '🦍' };
+      if (pct >= 51) return { cls: 'bg-emerald-500 text-white font-extrabold', icon: '🦁' };
+      if (pct >= 26) return { cls: 'bg-cyan-500 text-white font-bold', icon: '' };
+      if (pct >= 13) return { cls: 'bg-amber-400 text-slate-950 font-bold', icon: '' };
+      return { cls: 'bg-red-600 text-white font-black', icon: '🦓' };
+    }
+
+    function getAprBadge(pct) {
+      if (pct >= 80) return 'bg-emerald-800 text-white';
+      if (pct >= 51) return 'bg-emerald-500 text-white';
+      if (pct >= 31) return 'bg-cyan-500 text-white';
+      if (pct >= 23) return 'bg-amber-400 text-slate-950';
+      return 'bg-red-600 text-white';
+    }
+
+    function formatSeq(seq) {
+      if (!seq) return '-';
+      return seq.split('-').map(r => {
+        if (r === 'V') return '<span class="text-emerald-600 dark:text-emerald-400 font-black">V</span>';
+        if (r === 'E') return '<span class="text-amber-500 font-black">E</span>';
+        return '<span class="text-red-500 font-black">D</span>';
+      }).join('-');
+    }
+
+    function renderEnqueteTable() {
+      const tbody = document.getElementById('tabelaEnqueteBody');
+      tbody.innerHTML = games.map((g, idx) => {
+        const s1 = getEnqueteStyle(g.enq[0]);
+        const sx = getEnqueteStyle(g.enq[1]);
+        const s2 = getEnqueteStyle(g.enq[2]);
+        const zebraAlert = (g.enq[2] <= 12 && g.odds[2] < 4.5) || (g.enq[0] <= 12 && g.odds[0] < 4.5);
+        return `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+            <td class="py-2 px-2 text-center font-black bg-slate-100 dark:bg-slate-800">${g.jg}</td>
+            <td class="py-2 px-3 font-bold text-slate-900 dark:text-slate-100">
+              <div class="flex items-center gap-1.5">
+                <span>${g.mandante}</span>
+                ${zebraAlert ? '<span title="Alerta de Zebra" class="text-[10px] px-1.5 py-0.5 rounded bg-red-600/20 text-red-500 font-black border border-red-500/30">🦓</span>' : ''}
+              </div>
+              <div class="w-full h-1.5 rounded-full overflow-hidden flex mt-1 bg-slate-200 dark:bg-slate-700">
+                <div style="width:${g.enq[0]}%" class="bg-emerald-500"></div>
+                <div style="width:${g.enq[1]}%" class="bg-amber-400"></div>
+                <div style="width:${g.enq[2]}%" class="bg-blue-500"></div>
+              </div>
+            </td>
+            <td class="py-2 px-1 text-center ${s1.cls} border-x border-white/20">${s1.icon ? s1.icon + ' ' : ''}${g.enq[0]}%</td>
+            <td class="py-2 px-1 text-center ${sx.cls} border-x border-white/20">${sx.icon ? sx.icon + ' ' : ''}${g.enq[1]}%</td>
+            <td class="py-2 px-1 text-center ${s2.cls} border-x border-white/20">${g.enq[2]}%${s2.icon ? ' ' + s2.icon : ''}</td>
+            <td class="py-2 px-3 font-bold text-right text-slate-900 dark:text-slate-100">${g.visitante}</td>
+            <td class="py-2 px-3 text-center text-[11px] font-semibold text-purple-700 dark:text-purple-300 hidden md:table-cell">${g.comp}</td>
+            <td class="py-2 px-3 text-center text-[11px] font-semibold text-slate-600 dark:text-slate-300 hidden sm:table-cell">${g.horario}</td>
+            <td class="py-2 px-2 text-center">
+              <div class="inline-flex items-center gap-1">
+                <button onclick="copiarJogoUnico(${idx})" class="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs transition">📋</button>
+                <button onclick="enviarFavoritoVolante(${idx})" class="p-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-600 dark:text-emerald-400 text-xs font-bold transition">→</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function copiarJogoUnico(idx) {
+      const g = games[idx];
+      const txt = `JG ${g.jg}: ${g.mandante} x ${g.visitante} (${g.comp} - ${g.horario}) | Enquete: ${g.enq[0]}% / ${g.enq[1]}% / ${g.enq[2]}% | Odds: ${g.odds[0].toFixed(2)} / ${g.odds[1].toFixed(2)} / ${g.odds[2].toFixed(2)}`;
+      copiarTexto(txt, `Jogo ${g.jg} copiado!`);
+    }
+
+    function enviarFavoritoVolante(idx) {
+      const g = games[idx];
+      const minOdd = Math.min(...g.odds);
+      const favIdx = g.odds.indexOf(minOdd);
+      const col = favIdx === 0 ? '1' : favIdx === 1 ? 'X' : '2';
+      volante[idx] = [col];
+      salvarLocalStorage();
+      renderVolante();
+      showToast(`JG ${g.jg}: Coluna ${col} enviada para o volante!`);
+    }
+
+    function renderBolsaPanel() {
+      let oddTotal = 1, grandesFav = [], bonsFav = [], zebrasCount = 0;
+      const sortedByMinOdd = [], sortedBySpread = [], sortedByDraw = [], zebraAlerts = [];
+
+      games.forEach(g => {
+        const minOdd = Math.min(...g.odds);
+        oddTotal *= minOdd;
+        const favIdx = g.odds.indexOf(minOdd);
+        const favName = favIdx === 0 ? g.mandante : (favIdx === 2 ? g.visitante : `Empate (${g.mandante})`);
+        if (minOdd < 1.50) grandesFav.push(`${g.jg}. ${favName} (${minOdd.toFixed(2)})`);
+        else if (minOdd <= 2.00) bonsFav.push(`${g.jg}. ${favName} (${minOdd.toFixed(2)})`);
+        g.odds.forEach(o => { if (o >= 6.0) zebrasCount++; });
+        sortedByMinOdd.push({ jg: g.jg, name: favName, odd: minOdd });
+        sortedBySpread.push({ jg: g.jg, label: `${g.mandante} x ${g.visitante}`, diff: Math.max(...g.odds) - minOdd });
+        sortedByDraw.push({ jg: g.jg, label: `${g.mandante} x ${g.visitante}`, oddX: g.odds[1] });
+        if (g.enq[2] <= 12 && g.odds[2] < 4.5) zebraAlerts.push(`JG ${g.jg} (${g.visitante}: ${g.enq[2]}% / odd ${g.odds[2].toFixed(2)})`);
+        else if (g.enq[0] <= 12 && g.odds[0] < 4.5) zebraAlerts.push(`JG ${g.jg} (${g.mandante}: ${g.enq[0]}% / odd ${g.odds[0].toFixed(2)})`);
+      });
+
+      sortedByMinOdd.sort((a, b) => a.odd - b.odd);
+      sortedBySpread.sort((a, b) => a.diff - b.diff);
+      sortedByDraw.sort((a, b) => a.oddX - b.oddX);
+
+      document.getElementById('bolsaOddTotal').textContent = Math.round(oddTotal).toLocaleString('pt-BR') + ' pts';
+      document.getElementById('bolsaBadge').textContent = oddTotal < 5000 ? '🟢 Dificuldade Baixa / Moderada' : oddTotal < 15000 ? '🟡 Dificuldade Moderada / Alta' : '🔴 Dificuldade Alta (Risco Acumular)';
+      document.getElementById('bolsaGrandesFav').textContent = grandesFav.length;
+      document.getElementById('bolsaGrandesFavList').textContent = grandesFav.join(', ') || 'Nenhum';
+      document.getElementById('bolsaBonsFav').textContent = bonsFav.length;
+      document.getElementById('bolsaBonsFavList').textContent = bonsFav.join(', ') || 'Nenhum';
+      document.getElementById('bolsaZebrasCount').textContent = zebrasCount;
+      document.getElementById('destaqueSecos').innerHTML = sortedByMinOdd.slice(0, 4).map(x => `• <strong>JG ${x.jg}</strong>: ${x.name} (${x.odd.toFixed(2)})`).join('<br/>');
+      document.getElementById('destaqueTriplos').innerHTML = sortedBySpread.slice(0, 3).map(x => `• <strong>JG ${x.jg}</strong>: ${x.label}`).join('<br/>');
+      document.getElementById('destaqueEmpates').innerHTML = sortedByDraw.slice(0, 3).map(x => `• <strong>JG ${x.jg}</strong>: ${x.label} (X: ${x.oddX.toFixed(2)})`).join('<br/>');
+      document.getElementById('destaqueZebras').innerHTML = zebraAlerts.length ? zebraAlerts.slice(0, 3).map(x => `• ${x}`).join('<br/>') : 'Nenhuma zebra com odd perigosa detectada.';
+
+      const chart = document.getElementById('graficoDivergencia');
+      chart.innerHTML = games.map(g => {
+        const invSum = (1 / g.odds[0]) + (1 / g.odds[1]) + (1 / g.odds[2]);
+        const mkt1 = Math.round(((1 / g.odds[0]) / invSum) * 100);
+        const enq1 = g.enq[0];
+        const diff = Math.abs(enq1 - mkt1);
+        const highDiv = diff >= 12;
+        return `
+          <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border ${highDiv ? 'border-amber-400/70' : 'border-slate-200 dark:border-slate-700'}">
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="font-bold truncate pr-2"><strong>${g.jg}.</strong> ${g.mandante} x ${g.visitante}</span>
+              <span class="font-black ${highDiv ? 'text-amber-500' : 'text-slate-400'}">${highDiv ? '⚠️ ' : ''}Δ ${diff}%</span>
+            </div>
+            <div class="space-y-1 text-[10px]">
+              <div class="flex items-center gap-2"><span class="w-12 text-slate-400 font-semibold">Merc.</span><div class="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden"><div style="width:${mkt1}%" class="h-full bg-blue-500 rounded-full"></div></div><span class="w-8 text-right font-bold text-blue-400">${mkt1}%</span></div>
+              <div class="flex items-center gap-2"><span class="w-12 text-slate-400 font-semibold">Enq.</span><div class="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden"><div style="width:${enq1}%" class="h-full bg-emerald-500 rounded-full"></div></div><span class="w-8 text-right font-bold text-emerald-400">${enq1}%</span></div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderRaioXTable() {
+      document.getElementById('tabelaRaioXBody').innerHTML = games.map(g => `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+          <td class="py-2 px-2 text-center font-black bg-slate-100 dark:bg-slate-800">${g.jg}</td>
+          <td class="py-2 px-2 font-bold">${g.mandante}</td>
+          <td class="py-2 px-2 text-center font-semibold text-slate-600 dark:text-slate-300">${g.casaPos}</td>
+          <td class="py-2 px-2 text-center hidden md:table-cell font-mono text-[11px]">${formatSeq(g.casaSeq)}</td>
+          <td class="py-1.5 px-2 text-center"><span class="inline-block w-14 py-0.5 rounded font-black text-[11px] ${getAprBadge(g.casaApr)}">${g.casaApr}%</span></td>
+          <td class="py-2 px-1 text-center font-black text-amber-500">x</td>
+          <td class="py-2 px-2 text-right font-bold">${g.visitante}</td>
+          <td class="py-2 px-2 text-center font-semibold text-slate-600 dark:text-slate-300">${g.foraPos}</td>
+          <td class="py-2 px-2 text-center hidden md:table-cell font-mono text-[11px]">${formatSeq(g.foraSeq)}</td>
+          <td class="py-1.5 px-2 text-center"><span class="inline-block w-14 py-0.5 rounded font-black text-[11px] ${getAprBadge(g.foraApr)}">${g.foraApr}%</span></td>
+        </tr>`).join('');
+    }
+
+    function renderVolante() {
+      const tbody = document.getElementById('volanteBody');
+      tbody.innerHTML = games.map((g, i) => {
+        const sel = volante[i];
+        const btnCls = (col) => sel.includes(col)
+          ? 'bg-red-600 text-white border-red-700 shadow-inner scale-95 font-black'
+          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-slate-700 font-bold';
+        const tipo = sel.length === 1 ? '<span class="text-emerald-600 dark:text-emerald-400 font-bold">Seco</span>' :
+                     sel.length === 2 ? '<span class="text-blue-600 dark:text-blue-400 font-bold">Duplo</span>' :
+                                        '<span class="text-purple-600 dark:text-purple-400 font-bold">Triplo</span>';
+        return `
+          <tr id="vrow-${i}" class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+            <td class="py-2 px-2 text-center font-black">${g.jg}</td>
+            <td class="py-1.5 px-1 text-center"><button onclick="togglePick(${i}, '1')" class="w-10 h-8 rounded-lg border text-xs transition ${btnCls('1')}">${sel.includes('1') ? '✖' : '1'}</button></td>
+            <td class="py-2 px-2 text-right font-bold text-xs sm:text-sm">${g.mandante}</td>
+            <td class="py-1.5 px-1 text-center"><button onclick="togglePick(${i}, 'X')" class="w-10 h-8 rounded-lg border text-xs transition ${btnCls('X')}">${sel.includes('X') ? '✖' : 'X'}</button></td>
+            <td class="py-2 px-2 text-left font-bold text-xs sm:text-sm">${g.visitante}</td>
+            <td class="py-1.5 px-1 text-center"><button onclick="togglePick(${i}, '2')" class="w-10 h-8 rounded-lg border text-xs transition ${btnCls('2')}">${sel.includes('2') ? '✖' : '2'}</button></td>
+            <td class="py-2 px-2 text-center text-[11px] hidden sm:table-cell">${tipo}</td>
+          </tr>`;
+      }).join('');
+      updateVolanteSummary();
+    }
+
+    function togglePick(gameIdx, col) {
+      const arr = volante[gameIdx];
+      const pos = arr.indexOf(col);
+      if (pos >= 0) {
+        if (arr.length === 1) { showToast('Cada jogo precisa ter pelo menos 1 coluna marcada!', 'warn'); return; }
+        arr.splice(pos, 1);
+      } else {
+        arr.push(col);
+        arr.sort((a, b) => ['1', 'X', '2'].indexOf(a) - ['1', 'X', '2'].indexOf(b));
+      }
+      salvarLocalStorage();
+      renderVolante();
+    }
+
+    function updateVolanteSummary() {
+      let secos = 0, duplos = 0, triplos = 0, comb = 1;
+      volante.forEach(s => {
+        if (s.length === 1) secos++;
+        else if (s.length === 2) duplos++;
+        else triplos++;
+        comb *= s.length;
+      });
+      const unit = parseFloat(document.getElementById('valorApostaUnitaria').value) || 2.0;
+      document.getElementById('resumoSecos').textContent = secos;
+      document.getElementById('resumoDuplos').textContent = duplos;
+      document.getElementById('resumoTriplos').textContent = triplos;
+      document.getElementById('resumoCombinacoes').textContent = comb.toLocaleString('pt-BR');
+      document.getElementById('resumoCustoCheio').textContent = (comb * unit).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function aplicarPalpiteEspecialista() {
+      volante = [
+        ['1'], ['1', 'X'], ['1', '2'], ['1'], ['1'], ['1', 'X'], ['1', 'X', '2'],
+        ['1'], ['2'], ['1'], ['1', '2'], ['1'], ['1', 'X'], ['X']
+      ];
+      salvarLocalStorage();
+      renderVolante();
+      showToast('Palpite do Especialista (1290) aplicado!');
+    }
+
+    function aplicarSugestao(tipo) {
+      if (tipo === 'limpar') {
+        volante = Array.from({ length: 14 }, () => ['1']);
+        showToast('Volante limpo (Seco na coluna 1).');
+      } else if (tipo === 'secos') {
+        volante = games.map(g => {
+          const minOdd = Math.min(...g.odds);
+          const idx = g.odds.indexOf(minOdd);
+          return [idx === 0 ? '1' : idx === 1 ? 'X' : '2'];
+        });
+        showToast('Melhores secos aplicados pela Odd!');
+      } else if (tipo === 'duplos') {
+        const sorted = games.map((g, i) => ({ i, diff: Math.max(...g.odds) - Math.min(...g.odds), g })).sort((a, b) => a.diff - b.diff).slice(0, 4);
+        sorted.forEach(({ i, g }) => {
+          const idxs = [0, 1, 2].sort((a, b) => g.odds[a] - g.odds[b]).slice(0, 2);
+          volante[i] = idxs.map(x => x === 0 ? '1' : x === 1 ? 'X' : '2').sort((a, b) => ['1', 'X', '2'].indexOf(a) - ['1', 'X', '2'].indexOf(b));
+        });
+        showToast('4 duplos adicionados nos jogos mais equilibrados!');
+      } else if (tipo === 'triplo') {
+        const idx = games.map((g, i) => ({ i, diff: Math.max(...g.odds) - Math.min(...g.odds) })).sort((a, b) => a.diff - b.diff)[0].i;
+        volante[idx] = ['1', 'X', '2'];
+        showToast(`Triplo marcado no JG ${idx + 1}!`);
+      }
+      salvarLocalStorage();
+      renderVolante();
+    }
+
+    // ---------- COMANDO DE VOZ ----------
+    function toggleVoice() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { showToast('Seu navegador não suporta microfone nativo. Use o campo de texto!', 'warn'); return; }
+      if (isListening && recognition) { recognition.stop(); return; }
+      try {
+        recognition = new SR();
+        recognition.lang = 'pt-BR';
+        recognition.continuous = false;
+        recognition.interimResults = false;
+        recognition.onstart = () => {
+          isListening = true;
+          document.getElementById('vozLabel').textContent = 'Ouvindo...';
+          document.getElementById('btnVoz').classList.add('bg-red-600');
+          document.getElementById('vozStatus').textContent = 'Fale: "jogo 1 coluna 1"...';
+        };
+        recognition.onresult = (e) => {
+          const txt = e.results[0][0].transcript;
+          document.getElementById('vozInputTexto').value = txt;
+          document.getElementById('vozStatus').textContent = `Ouvi: "${txt}"`;
+          processarComandoVoz(txt);
+        };
+        recognition.onerror = () => { document.getElementById('vozStatus').textContent = 'Erro no microfone. Use o texto.'; };
+        recognition.onend = () => {
+          isListening = false;
+          document.getElementById('vozLabel').textContent = 'Comando de Voz';
+          document.getElementById('btnVoz').classList.remove('bg-red-600');
+        };
+        recognition.start();
+      } catch (e) { showToast('Não foi possível iniciar o microfone.', 'warn'); }
+    }
+
+    function executarComandoTexto() {
+      const txt = document.getElementById('vozInputTexto').value.trim();
+      if (!txt) return;
+      processarComandoVoz(txt);
+    }
+
+    function processarComandoVoz(raw) {
+      const t = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (t.includes('limpar')) { aplicarSugestao('limpar'); return; }
+      if (t.includes('sugestao') || t.includes('especialista')) { aplicarPalpiteEspecialista(); return; }
+      if (t.includes('fechamento') || t.includes('gerar')) { switchTab('aba3'); gerarFechamento(); return; }
+
+      const m = t.match(/(\d{1,2})/);
+      if (!m) { showToast('Diga o número do jogo (1 a 14).', 'warn'); return; }
+      const num = parseInt(m[1], 10);
+      if (num < 1 || num > 14) { showToast('Jogo deve ser entre 1 e 14.', 'warn'); return; }
+
+      let cols = [];
+      if (t.includes('triplo')) cols = ['1', 'X', '2'];
+      else {
+        if (t.includes('coluna 1') || t.includes('casa') || t.includes('mandante') || /\b1\b/.test(t.replace(String(num), ''))) cols.push('1');
+        if (t.includes('empate') || /\bx\b/.test(t) || t.includes('meio')) cols.push('X');
+        if (t.includes('coluna 2') || t.includes('fora') || t.includes('visitante') || /\b2\b/.test(t.replace(String(num), ''))) cols.push('2');
+      }
+      if (!cols.length) { showToast('Informe a coluna (1, empate/X, fora/2 ou triplo).', 'warn'); return; }
+      volante[num - 1] = [...new Set(cols)].sort((a, b) => ['1', 'X', '2'].indexOf(a) - ['1', 'X', '2'].indexOf(b));
+      salvarLocalStorage();
+      renderVolante();
+      const row = document.getElementById(`vrow-${num - 1}`);
+      if (row) { row.classList.add('bg-amber-400/30'); setTimeout(() => row.classList.remove('bg-amber-400/30'), 1200); }
+      showToast(`JG ${num} marcado: ${volante[num - 1].join('-')}`);
+    }
+
+    // ---------- ORÇAMENTO R$ 20 A R$ 800 ----------
+    function setBudget(val) {
+      maxBudget = parseInt(val, 10) || 300;
+      document.getElementById('budgetSlider').value = maxBudget;
+      document.getElementById('budgetDisplayValue').textContent = maxBudget.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      document.querySelectorAll('.budget-btn').forEach(btn => {
+        const isActive = btn.textContent.trim() === `R$ ${maxBudget}`;
+        btn.className = isActive
+          ? 'budget-btn px-2.5 py-1 rounded-lg bg-emerald-600 text-white transition'
+          : 'budget-btn px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-emerald-500 hover:text-white transition';
+      });
+      atualizarStatusOrcamento();
+    }
+
+    function atualizarStatusOrcamento() {
+      const box = document.getElementById('budgetStatusBox');
+      const statusText = document.getElementById('budgetStatusText');
+      const remText = document.getElementById('budgetRemainingText');
+      const diff = maxBudget - lastCustoReduzido;
+      if (!cartoesGerados.length) {
+        box.className = 'flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-xs font-bold text-emerald-700 dark:text-emerald-300';
+        statusText.textContent = 'Aguardando geração do fechamento...';
+        remText.textContent = `Saldo disponível: ${maxBudget.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`;
+      } else if (diff >= 0) {
+        box.className = 'flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-xs font-bold text-emerald-700 dark:text-emerald-300';
+        statusText.textContent = `✅ Dentro do orçamento (${cartoesGerados.length} cartões = ${lastCustoReduzido.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`;
+        remText.textContent = `Restam: ${diff.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`;
+      } else {
+        box.className = 'flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-red-500/15 border border-red-500/40 text-xs font-bold text-red-700 dark:text-red-300';
+        statusText.textContent = `⚠️ Acima do orçamento (${cartoesGerados.length} cartões = ${lastCustoReduzido.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`;
+        remText.textContent = `Excedente: ${Math.abs(diff).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`;
+      }
+    }
+
+    // ---------- FECHAMENTOS ----------
+    function cartesian(arrays) {
+      return arrays.reduce((acc, curr) => {
+        const res = [];
+        for (const a of acc) for (const b of curr) res.push(a.concat(b));
+        return res;
+      }, [[]]);
+    }
+
+    function hammingDistance(a, b) {
+      let diff = 0;
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
+      return diff;
+    }
+
+    function gerarFechamento() {
+      const alvo = parseInt(document.getElementById('fechamentoAlvo').value, 10);
+      const maxDiff = 14 - alvo;
+      const unit = parseFloat(document.getElementById('valorApostaUnitaria').value) || 2.0;
+
+      let totalCheia = 1;
+      volante.forEach(v => totalCheia *= v.length);
+      if (totalCheia > 15552) {
+        showToast('Muitos duplos/triplos para cálculo instantâneo no navegador (máx ~15.552 comb.).', 'warn');
+        return;
+      }
+
+      if (totalCheia === 1) cartoesGerados = [volante.map(v => v[0])];
+      else if (alvo === 14) cartoesGerados = cartesian(volante);
+      else {
+        const varIndices = [], varChoices = [];
+        volante.forEach((v, idx) => { if (v.length > 1) { varIndices.push(idx); varChoices.push(v); } });
+        const allVarCombos = cartesian(varChoices);
+        const total = allVarCombos.length;
+        const uncovered = new Uint8Array(total).fill(1);
+        let remaining = total;
+        const selectedVar = [];
+        while (remaining > 0) {
+          let bestIdx = -1, bestCount = -1;
+          const step = total > 1200 ? Math.max(1, Math.floor(total / 250)) : 1;
+          for (let i = 0; i < total; i += step) {
+            if (!uncovered[i] && total > 600) continue;
+            let count = 0;
+            const cand = allVarCombos[i];
+            for (let j = 0; j < total; j++) if (uncovered[j] && hammingDistance(cand, allVarCombos[j]) <= maxDiff) count++;
+            if (count > bestCount) { bestCount = count; bestIdx = i; }
+          }
+          if (bestIdx === -1) break;
+          const chosen = allVarCombos[bestIdx];
+          selectedVar.push(chosen);
+          for (let j = 0; j < total; j++) if (uncovered[j] && hammingDistance(chosen, allVarCombos[j]) <= maxDiff) { uncovered[j] = 0; remaining--; }
+        }
+        cartoesGerados = selectedVar.map(vc => {
+          const full = volante.map(v => v[0]);
+          varIndices.forEach((gi, vi) => { full[gi] = vc[vi]; });
+          return full;
+        });
+      }
+
+      if (document.getElementById('chkUsarFiltros').checked && cartoesGerados.length > 0) {
+        const minX = parseInt(document.getElementById('fltMinX').value, 10) || 0;
+        const maxX = parseInt(document.getElementById('fltMaxX').value, 10) || 14;
+        const min1 = parseInt(document.getElementById('fltMin1').value, 10) || 0;
+        const max1 = parseInt(document.getElementById('fltMax1').value, 10) || 14;
+        const min2 = parseInt(document.getElementById('fltMin2').value, 10) || 0;
+        const max2 = parseInt(document.getElementById('fltMax2').value, 10) || 14;
+        const filtrados = cartoesGerados.filter(t => {
+          const c1 = t.filter(c => c === '1').length;
+          const cx = t.filter(c => c === 'X').length;
+          const c2 = t.filter(c => c === '2').length;
+          return cx >= minX && cx <= maxX && c1 >= min1 && c1 <= max1 && c2 >= min2 && c2 <= max2;
+        });
+        if (filtrados.length > 0) cartoesGerados = filtrados;
+        else showToast('Nenhum cartão passou pelos filtros. Mantendo todos os gerados.', 'warn');
+      }
+
+      const maxCartoesBudget = Math.floor(maxBudget / unit);
+      if (document.getElementById('chkLimitarOrcamento').checked && cartoesGerados.length > maxCartoesBudget) {
+        cartoesGerados = cartoesGerados.slice(0, maxCartoesBudget);
+        showToast(`Cartões ajustados para caber em R$ ${maxBudget},00 (${cartoesGerados.length} jogos).`, 'warn');
+      }
+
+      const allFull = cartesian(volante);
+      let cov13 = 0;
+      for (const combo of allFull) {
+        let bestMatch = 0;
+        for (const ticket of cartoesGerados) {
+          let m = 0;
+          for (let k = 0; k < 14; k++) if (combo[k] === ticket[k]) m++;
+          if (m > bestMatch) bestMatch = m;
+          if (bestMatch >= 13) break;
+        }
+        if (bestMatch >= 13) cov13++;
+      }
+
+      const custoCheio = totalCheia * unit;
+      const custoRed = cartoesGerados.length * unit;
+      lastCustoReduzido = custoRed;
+      const economia = Math.max(0, custoCheio - custoRed);
+      const econPct = custoCheio > 0 ? ((economia / custoCheio) * 100).toFixed(1) : '0';
+
+      document.getElementById('statCombCheia').textContent = totalCheia.toLocaleString('pt-BR') + ' jogos';
+      document.getElementById('statCustoCheio').textContent = custoCheio.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      document.getElementById('statCombReduzida').textContent = cartoesGerados.length.toLocaleString('pt-BR') + ' jogos';
+      document.getElementById('statCustoReduzido').textContent = custoRed.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      document.getElementById('statEconomiaPct').textContent = econPct + '%';
+      document.getElementById('statEconomiaReais').textContent = economia.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      document.getElementById('statCov13').textContent = ((cov13 / allFull.length) * 100).toFixed(1) + '%';
+
+      atualizarStatusOrcamento();
+      renderCartoesGerados();
+      atualizarSaidaInjoloca();
+      atualizarConferencia();
+      showToast(`Fechamento gerado com ${cartoesGerados.length} volantes! (${econPct}% de economia)`);
+    }
+
+    function atualizarSaidaInjoloca() {
+      const out = document.getElementById('injoOutput');
+      if (!out) return;
+      if (!cartoesGerados.length) { out.value = ''; return; }
+      const emp = document.getElementById('injoEmpate').value;
+      const sep = document.getElementById('injoSep').value;
+      const cab = document.getElementById('injoCabecalho').checked;
+      out.value = cartoesGerados.map((t, i) => {
+        const line = t.map(c => c === 'X' ? emp : c).join(sep);
+        return cab ? `J${String(i + 1).padStart(2, '0')}: ${line}` : line;
+      }).join('\n');
+    }
+
+    function copiarTexto(txt, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => showToast(msg)).catch(() => fallbackCopy(txt, msg));
+      } else fallbackCopy(txt, msg);
+    }
+
+    function fallbackCopy(txt, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(msg);
+    }
+
+    function copiarInjoloca() {
+      const txt = document.getElementById('injoOutput').value;
+      if (!txt) { showToast('Gere um fechamento primeiro!', 'warn'); return; }
+      copiarTexto(txt, 'Jogos copiados no formato Injoloca!');
+    }
+
+    function baixarTxtInjoloca() {
+      const txt = document.getElementById('injoOutput').value;
+      if (!txt) { showToast('Gere um fechamento primeiro!', 'warn'); return; }
+      const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `loteca_${meta.concurso.replace(/\s+/g, '_')}_injoloca.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Arquivo Injoloca .TXT baixado!');
+    }
+
+    function renderCartoesGerados() {
+      const container = document.getElementById('listaCartoesContainer');
+      if (!cartoesGerados.length) return;
+      container.innerHTML = cartoesGerados.map((ticket, idx) => `
+        <div class="ticket-card bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="bg-[#0f2b5b] text-white px-3 py-1.5 flex items-center justify-between text-xs font-bold">
+            <span>Volante #${String(idx + 1).padStart(2, '0')}</span>
+            <span class="text-amber-400">Loteca ${meta.concurso}</span>
+          </div>
+          <div class="p-2.5 space-y-1 text-[11px]">
+            ${ticket.map((pick, gi) => `
+              <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/70 pb-0.5">
+                <span class="truncate pr-1 text-slate-600 dark:text-slate-300"><strong>${gi + 1}.</strong> ${games[gi].mandante} x ${games[gi].visitante}</span>
+                <span class="font-black px-1.5 rounded ${pick === '1' ? 'bg-emerald-600 text-white' : pick === 'X' ? 'bg-amber-400 text-slate-950' : 'bg-blue-600 text-white'}">${pick}</span>
+              </div>`).join('')}
+          </div>
+        </div>`).join('');
+    }
+
+    function getTextoExportacao() {
+      let txt = `LOTECA PRO - CONCURSO ${meta.concurso}\nTotal de Volantes: ${cartoesGerados.length}\n====================================\n`;
+      cartoesGerados.forEach((t, i) => { txt += `Volante ${String(i + 1).padStart(2, '0')}: ${t.join(' - ')}\n`; });
+      return txt;
+    }
+
+    function exportarTxt() {
+      if (!cartoesGerados.length) { showToast('Gere um fechamento antes de exportar!', 'warn'); return; }
+      const blob = new Blob([getTextoExportacao()], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `loteca_${meta.concurso.replace(/\s+/g, '_')}_fechamento.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Arquivo .TXT exportado com sucesso!');
+    }
+
+    function copiarJogos() {
+      if (!cartoesGerados.length) { showToast('Gere um fechamento antes de copiar!', 'warn'); return; }
+      copiarTexto(getTextoExportacao(), 'Jogos copiados para a área de transferência!');
+    }
+
+    // ---------- CONFERIDOR & AO VIVO ----------
+    function renderConferidor() {
+      const tbody = document.getElementById('conferidorBody');
+      tbody.innerHTML = games.map((g, i) => {
+        const res = resultadosOficiais[i];
+        const pl = placares[i] || { c: null, f: null, status: '' };
+        const cls = (c) => res === c
+          ? 'bg-emerald-600 text-white border-emerald-700 font-black shadow'
+          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-slate-700 font-bold';
+        return `
+          <tr>
+            <td class="py-2 px-2 text-center font-black">${g.jg}</td>
+            <td class="py-2 px-2 text-right font-bold text-xs">${g.mandante}</td>
+            <td class="py-1.5 px-1 text-center">
+              <div class="inline-flex flex-col items-center gap-0.5">
+                <div class="inline-flex items-center gap-1">
+                  <input type="number" min="0" value="${pl.c === null ? '' : pl.c}" onchange="setPlacar(${i}, 'c', this.value)" placeholder="-" class="w-9 h-7 text-center rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-black text-xs outline-none" />
+                  <span class="font-bold text-slate-400">x</span>
+                  <input type="number" min="0" value="${pl.f === null ? '' : pl.f}" onchange="setPlacar(${i}, 'f', this.value)" placeholder="-" class="w-9 h-7 text-center rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-black text-xs outline-none" />
+                </div>
+                ${pl.status ? `<span class="text-[9px] font-black px-1.5 py-0.5 rounded ${pl.status === 'ENC' ? 'bg-slate-700 text-slate-200' : pl.status === 'AGEND.' ? 'bg-slate-800 text-slate-400' : 'bg-red-600/20 text-red-400'}">${pl.status}</span>` : ''}
+              </div>
+            </td>
+            <td class="py-2 px-2 text-left font-bold text-xs">${g.visitante}</td>
+            <td class="py-1.5 px-0.5 text-center"><button onclick="setResultado(${i}, '1')" class="w-8 h-7 rounded-lg border text-xs transition ${cls('1')}">1</button></td>
+            <td class="py-1.5 px-0.5 text-center"><button onclick="setResultado(${i}, 'X')" class="w-8 h-7 rounded-lg border text-xs transition ${cls('X')}">X</button></td>
+            <td class="py-1.5 px-0.5 text-center"><button onclick="setResultado(${i}, '2')" class="w-8 h-7 rounded-lg border text-xs transition ${cls('2')}">2</button></td>
+          </tr>`;
+      }).join('');
+      atualizarConferencia();
+    }
+
+    function setPlacar(idx, lado, val) {
+      if (val === '') placares[idx][lado] = null;
+      else placares[idx][lado] = Math.max(0, parseInt(val, 10) || 0);
+      const { c, f } = placares[idx];
+      if (c !== null && f !== null) resultadosOficiais[idx] = c > f ? '1' : c < f ? '2' : 'X';
+      salvarLocalStorage();
+      renderConferidor();
+    }
+
+    function toggleSimulacaoAoVivo() {
+      const btn = document.getElementById('btnSimularAoVivo');
+      if (liveTimer) {
+        clearInterval(liveTimer);
+        liveTimer = null;
+        btn.textContent = '▶️ Simular (teste)';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-emerald-500 text-white font-bold text-xs hover:bg-emerald-400 transition';
+        return;
+      }
+      placares = placares.map(p => ({ c: p.c ?? 0, f: p.f ?? 0, status: p.status || 'SIM' }));
+      btn.textContent = '⏸️ Pausar Sim.';
+      btn.className = 'px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400 transition';
+      liveTimer = setInterval(() => {
+        const idx = Math.floor(Math.random() * 14);
+        const lado = Math.random() < 0.55 ? 'c' : 'f';
+        placares[idx][lado] += 1;
+        const { c, f } = placares[idx];
+        resultadosOficiais[idx] = c > f ? '1' : c < f ? '2' : 'X';
+        salvarLocalStorage();
+        renderConferidor();
+      }, 1800);
+    }
+
+    function setResultado(idx, col) {
+      resultadosOficiais[idx] = resultadosOficiais[idx] === col ? null : col;
+      salvarLocalStorage();
+      renderConferidor();
+    }
+
+    function simularResultadoAleatorio() {
+      resultadosOficiais = games.map((g, i) => {
+        const opts = volante[i];
+        return opts[Math.floor(Math.random() * opts.length)];
+      });
+      salvarLocalStorage();
+      renderConferidor();
+      showToast('Resultado simulado dentro das suas marcações!');
+    }
+
+    function limparResultadosOficiais() {
+      if (liveTimer) toggleSimulacaoAoVivo();
+      resultadosOficiais = Array(14).fill(null);
+      placares = Array.from({ length: 14 }, () => ({ c: null, f: null, status: '' }));
+      salvarLocalStorage();
+      renderConferidor();
+    }
+
+    function atualizarConferencia() {
+      document.getElementById('confTotalCartoes').textContent = cartoesGerados.length;
+      const marc = resultadosOficiais.filter(r => r !== null).length;
+      let c14 = 0, c13 = 0, c12 = 0, c11 = 0, c10 = 0, maxHit = 0;
+      if (cartoesGerados.length > 0 && marc > 0) {
+        cartoesGerados.forEach(ticket => {
+          let hits = 0;
+          for (let i = 0; i < 14; i++) if (resultadosOficiais[i] && ticket[i] === resultadosOficiais[i]) hits++;
+          if (hits > maxHit) maxHit = hits;
+          if (hits === 14) c14++;
+          else if (hits === 13) c13++;
+          else if (hits === 12) c12++;
+          else if (hits === 11) c11++;
+          else if (hits === 10) c10++;
+        });
+      }
+      document.getElementById('pts14').textContent = c14;
+      document.getElementById('pts13').textContent = c13;
+      document.getElementById('pts12').textContent = c12;
+      document.getElementById('pts11').textContent = c11;
+      document.getElementById('pts10').textContent = c10;
+      document.getElementById('confMelhorCartao').textContent =
+        cartoesGerados.length === 0 ? 'Gere um fechamento na Aba 3 para conferir seus cartões.' :
+        marc === 0 ? 'Marque os resultados ao lado para ver a conferência.' :
+        `Melhor cartão até agora: ${maxHit} acerto(s) em ${marc} jogo(s) marcado(s).`;
+    }
+
+    // ---------- MODAL EDITAR GRADE ----------
+    function openEditModal() {
+      document.getElementById('modalConcurso').value = meta.concurso;
+      document.getElementById('modalPremio').value = meta.premio;
+      document.getElementById('modalPrazo').value = meta.prazo;
+      document.getElementById('modalJsonArea').value = JSON.stringify(games, null, 2);
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeEditModal() { document.getElementById('editModal').classList.add('hidden'); }
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeEditModal();
+    });
+
+    function restaurarPadrao1290() {
+      document.getElementById('modalConcurso').value = DEFAULT_META.concurso;
+      document.getElementById('modalPremio').value = DEFAULT_META.premio;
+      document.getElementById('modalPrazo').value = DEFAULT_META.prazo;
+      document.getElementById('modalJsonArea').value = JSON.stringify(DEFAULT_GAMES, null, 2);
+      showToast('Dados do Concurso 1290 carregados no editor.');
+    }
+
+    function salvarGradeModal() {
+      try {
+        const parsed = JSON.parse(document.getElementById('modalJsonArea').value);
+        if (!Array.isArray(parsed) || parsed.length !== 14) { showToast('O JSON precisa conter exatamente 14 jogos!', 'error'); return; }
+        const invalidGame = parsed.findIndex(g => !g || typeof g !== 'object' ||
+          typeof g.mandante !== 'string' || typeof g.visitante !== 'string' ||
+          !g.mandante.trim() || !g.visitante.trim());
+        if (invalidGame !== -1) {
+          showToast(`Confira os nomes do jogo ${invalidGame + 1}: mandante e visitante são obrigatórios.`, 'error');
+          return;
+        }
+        const novoConcurso = document.getElementById('modalConcurso').value.trim() || meta.concurso;
+        if (novoConcurso !== meta.concurso) {
+          concursosArquivados = [{ meta: JSON.parse(JSON.stringify(meta)), games: JSON.parse(JSON.stringify(games)), placares: JSON.parse(JSON.stringify(placares)), resultadosOficiais: JSON.parse(JSON.stringify(resultadosOficiais)), arquivadoEm: new Date().toISOString() }, ...concursosArquivados.filter(c => c.meta?.concurso !== meta.concurso)].slice(0, 2);
+        }
+        meta.concurso = novoConcurso;
+        meta.premio = document.getElementById('modalPremio').value.trim() || meta.premio;
+        meta.prazo = document.getElementById('modalPrazo').value.trim() || meta.prazo;
+        games = parsed;
+        salvarLocalStorage();
+        renderizarTudo();
+        closeEditModal();
+        showToast('Nova grade salva com sucesso!');
+      } catch (e) { showToast('Erro no formato JSON. Verifique vírgulas e aspas.', 'error'); }
+    }
+
+    function exportarJsonGrade() {
+      const blob = new Blob([JSON.stringify({ meta, games }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `loteca_${meta.concurso.replace(/\s+/g, '_')}_grade.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON da grade exportado!');
+    }
+
+    function importarJsonGrade(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const newGames = Array.isArray(parsed) ? parsed : parsed.games;
+          if (!Array.isArray(newGames) || newGames.length !== 14) { showToast('Arquivo inválido: precisa ter exatamente 14 jogos.', 'error'); return; }
+          const invalidGame = newGames.findIndex(g => !g || typeof g !== 'object' ||
+            typeof g.mandante !== 'string' || typeof g.visitante !== 'string' ||
+            !g.mandante.trim() || !g.visitante.trim());
+          if (invalidGame !== -1) {
+            showToast(`Arquivo inválido: confira mandante e visitante do jogo ${invalidGame + 1}.`, 'error');
+            return;
+          }
+          if (parsed.meta) {
+            document.getElementById('modalConcurso').value = parsed.meta.concurso || meta.concurso;
+            document.getElementById('modalPremio').value = parsed.meta.premio || meta.premio;
+            document.getElementById('modalPrazo').value = parsed.meta.prazo || meta.prazo;
+          }
+          document.getElementById('modalJsonArea').value = JSON.stringify(newGames, null, 2);
+          showToast('JSON importado! Clique em "Salvar Nova Grade" para aplicar.');
+        } catch (err) { showToast('Erro ao ler o arquivo JSON.', 'error'); }
+      };
+      reader.readAsText(file);
+    }
+  </script>
+</body>
+</html>

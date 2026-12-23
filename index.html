@@ -411,6 +411,10 @@
               🚀 Exportação Pronta para o Injoloca
             </h4>
             <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select id="injoFormato" onchange="atualizarSaidaInjoloca()" class="rounded-lg bg-slate-800 border border-emerald-500/60 text-emerald-300 px-2 py-1 font-bold outline-none">
+                <option value="xoo" selected>Formato: XOO (Oficial Injoloca)</option>
+                <option value="1x2">Formato: 1 X 2</option>
+              </select>
               <select id="injoEmpate" onchange="atualizarSaidaInjoloca()" class="rounded-lg bg-slate-800 border border-slate-700 text-white px-2 py-1 font-bold outline-none">
                 <option value="X">Empate: X</option>
                 <option value="E">Empate: E</option>
@@ -427,6 +431,9 @@
                 Cabeçalho J01:
               </label>
             </div>
+          </div>
+          <div id="injoRegraCaixaAviso" class="hidden p-2.5 rounded-lg bg-amber-500/15 border border-amber-400/50 text-[11px] font-bold text-amber-300">
+            ⚠️ Atenção (Regra da Caixa): o site Loterias Online exige pelo menos <strong>1 duplo</strong> em cada aposta da Loteca para aceitar colocar no carrinho.
           </div>
           <textarea id="injoOutput" rows="5" readonly placeholder="Gere um fechamento acima para visualizar os cartões formatados para o Injoloca..." class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 font-mono text-xs text-emerald-300 outline-none"></textarea>
           <div class="flex flex-wrap gap-2">
@@ -1569,15 +1576,41 @@
 
     function atualizarSaidaInjoloca() {
       const out = document.getElementById('injoOutput');
+      const aviso = document.getElementById('injoRegraCaixaAviso');
       if (!out) return;
-      if (!cartoesGerados.length) { out.value = ''; return; }
+      if (!cartoesGerados.length) {
+        out.value = '';
+        if (aviso) aviso.classList.add('hidden');
+        return;
+      }
+      const formato = document.getElementById('injoFormato')?.value || 'xoo';
       const emp = document.getElementById('injoEmpate').value;
       const sep = document.getElementById('injoSep').value;
       const cab = document.getElementById('injoCabecalho').checked;
+      const toXOO = (c) => {
+        if (c === '1') return 'XOO';
+        if (c === 'X') return 'OXO';
+        if (c === '2') return 'OOX';
+        if (c === '1X' || c === 'X1') return 'XXO';
+        if (c === '12' || c === '21') return 'XOX';
+        if (c === 'X2' || c === '2X') return 'OXX';
+        if (c === '1X2') return 'XXX';
+        return c;
+      };
+      let semDuplo = 0;
       out.value = cartoesGerados.map((t, i) => {
-        const line = t.map(c => c === 'X' ? emp : c).join(sep);
+        const temDuploOuTriplo = t.some(c => String(c).length > 1);
+        if (!temDuploOuTriplo) semDuplo++;
+        const line = t.map(c => {
+          if (formato === 'xoo') return toXOO(c);
+          return c === 'X' ? emp : c;
+        }).join(formato === 'xoo' ? ' ' : sep);
         return cab ? `J${String(i + 1).padStart(2, '0')}: ${line}` : line;
       }).join('\n');
+      if (aviso) {
+        if (semDuplo > 0) aviso.classList.remove('hidden');
+        else aviso.classList.add('hidden');
+      }
     }
 
     function copiarTexto(txt, msg) {

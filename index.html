@@ -318,6 +318,13 @@
               <option value="13" selected>Reduzido p/ 13 pts</option>
               <option value="12">Econômico p/ 12 pts</option>
             </select>
+            <select id="fechamentoMinDuplos" title="Mínimo de duplos em cada volante gerado (a Caixa exige pelo menos 1)" class="rounded-lg border border-amber-400/70 bg-amber-50 dark:bg-slate-800 text-amber-800 dark:text-amber-300 px-3 py-2 font-bold outline-none">
+              <option value="0">0 Duplos (só secos)</option>
+              <option value="1" selected>Mín. 1 Duplo (Regra Caixa)</option>
+              <option value="2">Mín. 2 Duplos</option>
+              <option value="3">Mín. 3 Duplos</option>
+              <option value="4">Mín. 4 Duplos</option>
+            </select>
             <button onclick="gerarFechamento()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black shadow transition">⚡ Gerar Fechamento</button>
             <button onclick="copiarJogos()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold transition">📋 Copiar</button>
             <button onclick="exportarTxt()" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold transition">💾 .TXT</button>
@@ -1497,6 +1504,87 @@
       return diff;
     }
 
+    function combinarSinais(a, b) {
+      const ordem = ['1', 'X', '2'];
+      return [...new Set((String(a) + String(b)).split(''))].sort((x, y) => ordem.indexOf(x) - ordem.indexOf(y)).join('');
+    }
+
+    function aplicarMinimoDuplos(tickets, minDuplos) {
+      // 1) Primeiro agrupa pares que diferem em apenas 1 posição (mantém o mesmo custo e cobertura)
+      let atuais = tickets.map(t => [...t]);
+      let juntou = true;
+      while (juntou) {
+        juntou = false;
+        const usados = new Uint8Array(atuais.length);
+        const novos = [];
+        for (let i = 0; i < atuais.length; i++) {
+          if (usados[i]) continue;
+          let par = -1;
+          for (let j = i + 1; j < atuais.length; j++) {
+            if (usados[j]) continue;
+            let diffs = 0, posDiff = -1;
+            for (let k = 0; k < 14; k++) {
+              if (atuais[i][k] !== atuais[j][k]) {
+                diffs++;
+                posDiff = k;
+                if (diffs > 1) break;
+              }
+            }
+            if (diffs === 1 && atuais[i][posDiff].length === 1 && atuais[j][posDiff].length === 1) {
+              par = j;
+              const merged = [...atuais[i]];
+              merged[posDiff] = combinarSinais(atuais[i][posDiff], atuais[j][posDiff]);
+              novos.push(merged);
+              usados[i] = 1;
+              usados[j] = 1;
+              juntou = true;
+              break;
+            }
+          }
+          if (par === -1) {
+            novos.push(atuais[i]);
+            usados[i] = 1;
+          }
+        }
+        atuais = novos;
+      }
+
+      // 2) Se algum cartão ainda tiver menos duplos/triplos que minDuplos, promove os jogos mais equilibrados
+      const ordemRisco = games.map((g, idx) => ({
+        idx,
+        varVolante: (volante[idx]?.length || 1) > 1 ? 1 : 0,
+        diffOdd: Math.max(...g.odds) - Math.min(...g.odds),
+        odds: g.odds
+      })).sort((a, b) => (b.varVolante - a.varVolante) || (a.diffOdd - b.diffOdd));
+
+      return atuais.map(t => {
+        const card = [...t];
+        let qtdDuplos = card.filter(c => String(c).length >= 2).length;
+        for (const info of ordemRisco) {
+          if (qtdDuplos >= minDuplos) break;
+          const gi = info.idx;
+          if (String(card[gi]).length >= 2) continue;
+          const atual = card[gi];
+          // Escolhe a melhor 2ª opção: prioriza o volante da Aba 2; senão usa a menor odd diferente
+          let segunda = null;
+          if (volante[gi] && volante[gi].length > 1) {
+            segunda = volante[gi].find(c => c !== atual) || null;
+          }
+          if (!segunda) {
+            const cols = ['1', 'X', '2'].filter(c => c !== atual);
+            segunda = cols.sort((a, b) => {
+              const ia = a === '1' ? 0 : a === 'X' ? 1 : 2;
+              const ib = b === '1' ? 0 : b === 'X' ? 1 : 2;
+              return info.odds[ia] - info.odds[ib];
+            })[0];
+          }
+          card[gi] = combinarSinais(atual, segunda);
+          qtdDuplos++;
+        }
+        return card;
+      });
+    }
+
     function gerarFechamento() {
       const alvo = parseInt(document.getElementById('fechamentoAlvo').value, 10);
       const maxDiff = 14 - alvo;
@@ -1553,13 +1641,18 @@
         let bestMatch = 0;
         for (const ticket of cartoesGerados) {
           let m = 0;
-          for (let k = 0; k < 14; k++) if (combo[k] === ticket[k]) m++;
+          for (let k = 0; k < 14; k++) if (String(ticket[k]).includes(combo[k])) m++;
           if (m > bestMatch) bestMatch = m;
           if (bestMatch >= 13) break;
         }
         if (bestMatch >= 13) cov13++;
       }
-      const custoCheio = totalCheia * unit, custoRed = cartoesGerados.length * unit;
+      const minDuplos = parseInt(document.getElementById('fechamentoMinDuplos')?.value || '0', 10);
+      if (minDuplos > 0 && cartoesGerados.length > 0) {
+        cartoesGerados = aplicarMinimoDuplos(cartoesGerados, minDuplos);
+      }
+      const totalApostasSimples = cartoesGerados.reduce((acc, t) => acc + t.reduce((p, c) => p * String(c).length, 1), 0);
+      const custoCheio = totalCheia * unit, custoRed = totalApostasSimples * unit;
       lastCustoReduzido = custoRed;
       const economia = Math.max(0, custoCheio - custoRed);
       const econPct = custoCheio > 0 ? ((economia / custoCheio) * 100).toFixed(1) : '0';
@@ -1652,7 +1745,7 @@
             ${ticket.map((pick, gi) => `
               <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/70 pb-0.5">
                 <span class="truncate pr-1 text-slate-600 dark:text-slate-300"><strong>${gi + 1}.</strong> ${games[gi].mandante} x ${games[gi].visitante}</span>
-                <span class="font-black px-1.5 rounded ${pick === '1' ? 'bg-emerald-600 text-white' : pick === 'X' ? 'bg-amber-400 text-slate-950' : 'bg-blue-600 text-white'}">${pick}</span>
+                <span class="font-black px-1.5 rounded ${pick.length === 3 ? 'bg-purple-600 text-white' : pick.length === 2 ? 'bg-indigo-600 text-white' : pick === '1' ? 'bg-emerald-600 text-white' : pick === 'X' ? 'bg-amber-400 text-slate-950' : 'bg-blue-600 text-white'}">${pick}</span>
               </div>`).join('')}
           </div>
         </div>`).join('');
@@ -1759,7 +1852,7 @@
       if (cartoesGerados.length > 0 && marc > 0) {
         cartoesGerados.forEach(ticket => {
           let hits = 0;
-          for (let i = 0; i < 14; i++) if (resultadosOficiais[i] && ticket[i] === resultadosOficiais[i]) hits++;
+          for (let i = 0; i < 14; i++) if (resultadosOficiais[i] && String(ticket[i]).includes(resultadosOficiais[i])) hits++;
           if (hits > maxHit) maxHit = hits;
           if (hits === 14) c14++; else if (hits === 13) c13++; else if (hits === 12) c12++; else if (hits === 11) c11++; else if (hits === 10) c10++;
         });

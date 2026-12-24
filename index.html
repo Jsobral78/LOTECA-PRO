@@ -290,7 +290,7 @@
               </div>
               <div>
                 <label class="font-bold text-slate-500">Duplos</label>
-                <input id="estratQtdDuplos" type="number" min="0" max="10" value="4" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 font-bold outline-none" />
+                <input id="estratQtdDuplos" type="number" min="0" max="11" value="4" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 font-bold outline-none" />
               </div>
               <div>
                 <label class="font-bold text-slate-500">Triplos</label>
@@ -339,26 +339,56 @@
             <span class="text-[11px] text-slate-500 dark:text-slate-400">Aplicam automaticamente os duplos nos jogos mais equilibrados e já geram os volantes prontos.</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-            <button onclick="aplicarMatrizPronta(4, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
-              <div class="font-black">4 Duplos → 4 Cartões</div>
-              <div class="text-[10px] opacity-80">1 duplo/cartão • Garante 13 pts</div>
+            <button onclick="aplicarMatrizPronta(11, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
+              <div class="font-black">3 Fixos (11 Duplos)</div>
+              <div class="text-[10px] opacity-80">Mín. 1 duplo/cartão • 13 pts</div>
             </button>
-            <button onclick="aplicarMatrizPronta(5, 2, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
-              <div class="font-black">5 Duplos → 4 Cartões</div>
-              <div class="text-[10px] opacity-80">2 duplos/cartão • Garante 13 pts</div>
+            <button onclick="aplicarMatrizPronta(10, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
+              <div class="font-black">4 Fixos (10 Duplos)</div>
+              <div class="text-[10px] opacity-80">Mín. 1 duplo/cartão • 13 pts</div>
             </button>
-            <button onclick="aplicarMatrizPronta(6, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
-              <div class="font-black">6 Duplos → 8 Cartões</div>
-              <div class="text-[10px] opacity-80">1 duplo/cartão • Garante 13 pts</div>
-            </button>
-            <button onclick="aplicarMatrizPronta(7, 2, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
-              <div class="font-black">7 Duplos → 8 Cartões</div>
-              <div class="text-[10px] opacity-80">2 duplos/cartão • Garante 13 pts</div>
+            <button onclick="aplicarMatrizPronta(9, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
+              <div class="font-black">5 Fixos (9 Duplos)</div>
+              <div class="text-[10px] opacity-80">Mín. 1 duplo/cartão • 13 pts</div>
             </button>
             <button onclick="aplicarMatrizPronta(8, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
-              <div class="font-black">8 Duplos → 16 Cartões</div>
-              <div class="text-[10px] opacity-80">1 duplo/cartão • Garante 13 pts</div>
+              <div class="font-black">6 Fixos (8 Duplos)</div>
+              <div class="text-[10px] opacity-80">Mín. 1 duplo/cartão • 13 pts</div>
             </button>
+            <button onclick="aplicarMatrizPronta(7, 2, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
+              <div class="font-black">7 Fixos (7 Duplos)</div>
+              <div class="text-[10px] opacity-80">Mín. 2 duplos/cartão • 13 pts</div>
+            </button>
+          </div>
+
+          <!-- Matrizes Prontas com Triplos (Regra Caixa: ≥ 1 Duplo por Cartão) -->
+          <div class="pt-2 border-t border-indigo-400/30 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-extrabold text-purple-700 dark:text-purple-300">🎲 Matrizes Prontas com Triplos (100% Aceitas pela Caixa / Injoloca)</span>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">Aplicam os triplos nos jogos mais equilibrados e já geram os volantes prontos.</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              <button onclick="aplicarMatrizTriplos(2, 0, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-700 hover:bg-purple-600 hover:text-white transition text-left">
+                <div class="font-black">2 Triplos (12 Fixos)</div>
+                <div class="text-[10px] opacity-80">Mín. 1 duplo/cartão • 13 pts</div>
+              </button>
+              <button onclick="aplicarMatrizTriplos(3, 0, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-700 hover:bg-purple-600 hover:text-white transition text-left">
+                <div class="font-black">3 Triplos (11 Fixos)</div>
+                <div class="text-[10px] opacity-80">Mín. 1 duplo/cartão • 13 pts</div>
+              </button>
+              <button onclick="aplicarMatrizTriplos(4, 0, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-700 hover:bg-purple-600 hover:text-white transition text-left">
+                <div class="font-black">4 Triplos (10 Fixos)</div>
+                <div class="text-[10px] opacity-80">Mín. 1 duplo/cartão • 13 pts</div>
+              </button>
+              <button onclick="aplicarMatrizTriplos(2, 3, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-700 hover:bg-purple-600 hover:text-white transition text-left">
+                <div class="font-black">2 Triplos + 3 Duplos</div>
+                <div class="text-[10px] opacity-80">Mín. 1 duplo/cartão • 13 pts</div>
+              </button>
+              <button onclick="aplicarMatrizTriplos(3, 2, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-700 hover:bg-purple-600 hover:text-white transition text-left">
+                <div class="font-black">3 Triplos + 2 Duplos</div>
+                <div class="text-[10px] opacity-80">Mín. 1 duplo/cartão • 13 pts</div>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1646,6 +1676,39 @@
       // 3) Gera o fechamento imediatamente
       gerarFechamento();
       showToast(`Matriz ${qtdDuplos} Duplos (mín. ${minDuplosPorCartao}/cartão) aplicada e gerada!`);
+    }
+
+    function aplicarMatrizTriplos(qtdTriplos, qtdDuplos, minDuplosPorCartao, alvoPts) {
+      const analise = calcularAnaliseEstrategica();
+      const ordenadosRisco = [...analise].sort((a, b) => b.imprevisibilidade - a.imprevisibilidade);
+      const triplosSet = new Set(ordenadosRisco.slice(0, qtdTriplos).map(x => x.idx));
+      const duplosSet = new Set(ordenadosRisco.slice(qtdTriplos, qtdTriplos + qtdDuplos).map(x => x.idx));
+
+      volante = analise.map(item => {
+        if (triplosSet.has(item.idx)) return ['1', 'X', '2'];
+        if (duplosSet.has(item.idx)) {
+          const c1 = item.rankingCols[0].col;
+          const c2 = item.rankingCols[1].col;
+          return [c1, c2].sort((a, b) => ['1', 'X', '2'].indexOf(a) - ['1', 'X', '2'].indexOf(b));
+        }
+        return [item.rankingCols[0].col];
+      });
+
+      salvarLocalStorage();
+      renderVolante();
+
+      const selAlvo = document.getElementById('fechamentoAlvo');
+      const selMinD = document.getElementById('fechamentoMinDuplos');
+      const chkFiltros = document.getElementById('chkUsarFiltros');
+      const chkBudget = document.getElementById('chkLimitarOrcamento');
+      if (selAlvo) selAlvo.value = String(alvoPts);
+      if (selMinD) selMinD.value = String(minDuplosPorCartao);
+      if (chkFiltros) chkFiltros.checked = false;
+      if (chkBudget) chkBudget.checked = false;
+
+      gerarFechamento();
+      const descDuplos = qtdDuplos > 0 ? ` + ${qtdDuplos} Duplos` : '';
+      showToast(`Matriz ${qtdTriplos} Triplos${descDuplos} (mín. ${minDuplosPorCartao}/cartão) aplicada e gerada!`);
     }
 
     function gerarFechamento() {

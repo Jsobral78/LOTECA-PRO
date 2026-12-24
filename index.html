@@ -318,13 +318,22 @@
               <option value="13" selected>Reduzido p/ 13 pts</option>
               <option value="12">Econômico p/ 12 pts</option>
             </select>
-            <select id="fechamentoMinDuplos" title="Mínimo de duplos em cada volante gerado (a Caixa exige pelo menos 1)" class="rounded-lg border border-amber-400/70 bg-amber-50 dark:bg-slate-800 text-amber-800 dark:text-amber-300 px-3 py-2 font-bold outline-none">
-              <option value="0">0 Duplos (só secos)</option>
-              <option value="1" selected>Mín. 1 Duplo (Regra Caixa)</option>
-              <option value="2">Mín. 2 Duplos</option>
-              <option value="3">Mín. 3 Duplos</option>
-              <option value="4">Mín. 4 Duplos</option>
-              <option value="manter_triplos">Manter Triplos (XXX) sem desdobrar</option>
+            <select id="fechamentoMinDuplos" onchange="onChangeSeletorMatriz(this.value)" title="Mínimo de duplos ou matrizes com triplos em cada volante gerado (a Caixa exige pelo menos 1 duplo)" class="rounded-lg border border-amber-400/70 bg-amber-50 dark:bg-slate-800 text-amber-800 dark:text-amber-300 px-3 py-2 font-bold outline-none">
+              <optgroup label="Mínimo de Duplos por Cartão">
+                <option value="0">0 Duplos (só secos)</option>
+                <option value="1" selected>Mín. 1 Duplo (Regra Caixa)</option>
+                <option value="2">Mín. 2 Duplos</option>
+                <option value="3">Mín. 3 Duplos</option>
+                <option value="4">Mín. 4 Duplos</option>
+              </optgroup>
+              <optgroup label="Matrizes com Triplos (Desdobramento)">
+                <option value="matriz_2t">2 Triplos (12 Fixos)</option>
+                <option value="matriz_3t">3 Triplos (11 Fixos)</option>
+                <option value="matriz_4t">4 Triplos (10 Fixos)</option>
+                <option value="matriz_2t3d">2 Triplos + 3 Duplos</option>
+                <option value="matriz_3t2d">3 Triplos + 2 Duplos</option>
+                <option value="manter_triplos">Manter Triplos (XXX) sem desdobrar</option>
+              </optgroup>
             </select>
             <button onclick="gerarFechamento()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black shadow transition">⚡ Gerar Fechamento</button>
             <button onclick="copiarJogos()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold transition">📋 Copiar</button>
@@ -1712,6 +1721,14 @@
       showToast(`Matriz ${qtdTriplos} Triplos${descDuplos} (mín. ${minDuplosPorCartao}/cartão) aplicada e gerada!`);
     }
 
+    function onChangeSeletorMatriz(val) {
+      if (val === 'matriz_2t') aplicarMatrizTriplos(2, 0, 1, 13);
+      else if (val === 'matriz_3t') aplicarMatrizTriplos(3, 0, 1, 13);
+      else if (val === 'matriz_4t') aplicarMatrizTriplos(4, 0, 1, 13);
+      else if (val === 'matriz_2t3d') aplicarMatrizTriplos(2, 3, 1, 13);
+      else if (val === 'matriz_3t2d') aplicarMatrizTriplos(3, 2, 1, 13);
+    }
+
     function gerarFechamento() {
       const alvo = parseInt(document.getElementById('fechamentoAlvo').value, 10);
       const maxDiff = 14 - alvo;
@@ -1777,7 +1794,8 @@
       }
       const minDuplosRaw = document.getElementById('fechamentoMinDuplos')?.value || '0';
       const manterTriplos = minDuplosRaw === 'manter_triplos';
-      const minDuplos = manterTriplos ? 0 : parseInt(minDuplosRaw, 10);
+      const isMatrizTriplo = minDuplosRaw.startsWith('matriz_');
+      const minDuplos = manterTriplos ? 0 : (isMatrizTriplo ? 1 : parseInt(minDuplosRaw, 10));
       if (manterTriplos) {
         // Mantém os triplos (1X2 -> XXX no Injoloca) no próprio volante, sem desdobrar
         cartoesGerados = [volante.map(v => v.join(''))];

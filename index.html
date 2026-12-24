@@ -332,6 +332,36 @@
           </div>
         </div>
 
+        <!-- Matrizes Prontas (Regra Caixa: ≥ 1 Duplo por Cartão) -->
+        <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-400/40 space-y-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-extrabold text-indigo-700 dark:text-indigo-300">⚡ Matrizes Prontas (100% Aceitas pela Caixa / Injoloca)</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Aplicam automaticamente os duplos nos jogos mais equilibrados e já geram os volantes prontos.</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            <button onclick="aplicarMatrizPronta(4, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
+              <div class="font-black">4 Duplos → 4 Cartões</div>
+              <div class="text-[10px] opacity-80">1 duplo/cartão • Garante 13 pts</div>
+            </button>
+            <button onclick="aplicarMatrizPronta(5, 2, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
+              <div class="font-black">5 Duplos → 4 Cartões</div>
+              <div class="text-[10px] opacity-80">2 duplos/cartão • Garante 13 pts</div>
+            </button>
+            <button onclick="aplicarMatrizPronta(6, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
+              <div class="font-black">6 Duplos → 8 Cartões</div>
+              <div class="text-[10px] opacity-80">1 duplo/cartão • Garante 13 pts</div>
+            </button>
+            <button onclick="aplicarMatrizPronta(7, 2, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
+              <div class="font-black">7 Duplos → 8 Cartões</div>
+              <div class="text-[10px] opacity-80">2 duplos/cartão • Garante 13 pts</div>
+            </button>
+            <button onclick="aplicarMatrizPronta(8, 1, 13)" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-600 hover:text-white transition text-left">
+              <div class="font-black">8 Duplos → 16 Cartões</div>
+              <div class="text-[10px] opacity-80">1 duplo/cartão • Garante 13 pts</div>
+            </button>
+          </div>
+        </div>
+
         <!-- Filtros e Orçamento -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-2">
@@ -1583,6 +1613,39 @@
         }
         return card;
       });
+    }
+
+    function aplicarMatrizPronta(qtdDuplos, minDuplosPorCartao, alvoPts) {
+      // 1) Monta o volante com (14 - qtdDuplos) secos nos favoritos e qtdDuplos nos jogos mais equilibrados
+      const analise = calcularAnaliseEstrategica();
+      const ordenadosRisco = [...analise].sort((a, b) => b.imprevisibilidade - a.imprevisibilidade);
+      const duplosSet = new Set(ordenadosRisco.slice(0, qtdDuplos).map(x => x.idx));
+
+      volante = analise.map(item => {
+        if (duplosSet.has(item.idx)) {
+          const c1 = item.rankingCols[0].col;
+          const c2 = item.rankingCols[1].col;
+          return [c1, c2].sort((a, b) => ['1', 'X', '2'].indexOf(a) - ['1', 'X', '2'].indexOf(b));
+        }
+        return [item.rankingCols[0].col];
+      });
+
+      salvarLocalStorage();
+      renderVolante();
+
+      // 2) Ajusta os seletores da Aba 3 e desmarca filtros/orçamento para não cortar a matriz
+      const selAlvo = document.getElementById('fechamentoAlvo');
+      const selMinD = document.getElementById('fechamentoMinDuplos');
+      const chkFiltros = document.getElementById('chkUsarFiltros');
+      const chkBudget = document.getElementById('chkLimitarOrcamento');
+      if (selAlvo) selAlvo.value = String(alvoPts);
+      if (selMinD) selMinD.value = String(minDuplosPorCartao);
+      if (chkFiltros) chkFiltros.checked = false;
+      if (chkBudget) chkBudget.checked = false;
+
+      // 3) Gera o fechamento imediatamente
+      gerarFechamento();
+      showToast(`Matriz ${qtdDuplos} Duplos (mín. ${minDuplosPorCartao}/cartão) aplicada e gerada!`);
     }
 
     function gerarFechamento() {
